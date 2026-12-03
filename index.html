@@ -283,9 +283,13 @@ html.touch .menu .mi{height:40px}
   <button class="ib" id="bStrike" type="button" aria-label="取り消し線" title="取り消し線（文字を「~~」で囲んでも）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 7c-.8-1.5-2.5-2.5-4.5-2.5-2.5 0-4.3 1.3-4.3 3.2 0 1.6 1.2 2.5 3.3 3.1M4 12h16M7.5 17c.8 1.6 2.6 2.5 4.6 2.5 2.6 0 4.4-1.3 4.4-3.3 0-.8-.3-1.5-.8-2"/></svg></button>
   <button class="ib" id="bUl" type="button" aria-label="箇条書き" title="箇条書き（行の頭に「- 」でも）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
   <button class="ib" id="bOl" type="button" aria-label="番号付きリスト" title="番号付きリスト（行の頭に「1. 」でも）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M3.5 14.5a1.5 1.5 0 0 1 3 .5L3.5 19h3"/></svg></button>
+  <button class="ib" id="bQuote" type="button" aria-label="引用" title="引用（行の頭に「> 」でも）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5v14M10 7h10M10 12h10M10 17h7"/></svg></button>
   <button class="ib" id="bLink" type="button" aria-label="リンク" title="リンク（⌘K）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
   <button class="ib" id="bHr" type="button" aria-label="区切り線" title="区切り線（行の頭に「---」でも）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M3.5 12h17" stroke-width="2"/><path d="M8 6.5h8M8 17.5h8" stroke-width="1.6" opacity=".45"/></svg></button>
+  <button class="ib" id="bTable" type="button" aria-label="表を入れる" title="表を入れる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 10h17M3.5 14.5h17M10 5v14"/></svg></button>
   <button class="ib" id="bImg" type="button" aria-label="画像を入れる" title="画像を入れる（貼り付け・ドラッグでも）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 16-5-5-9 8.5"/></svg></button>
+  <span class="sp"></span>
+  <button class="ib" id="bCmt" type="button" aria-label="コメントを付ける" title="コメントを付ける（文字を選んでから）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4 3.5V16H5.5A1.5 1.5 0 0 1 4 14.5z"/></svg></button>
   <span class="sp"></span>
   <button class="tb" id="bDoc" type="button" aria-haspopup="menu" aria-expanded="false">原稿</button>
   <button class="tb" id="bLook" type="button" aria-haspopup="menu" aria-expanded="false">外見</button>
@@ -351,7 +355,7 @@ html.touch .menu .mi{height:40px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.03';
+const VERSION='1.04';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -385,7 +389,7 @@ function sampleState(){
     comments:{[cm]:{t:'コメントは書き出しには含まれません。',at:now()}},
     html:'<p>この原稿は使い方のサンプルです。読み終えたら、「原稿」メニューから削除できます。ログインしてほかの端末の原稿が届くと、手を入れていないこの原稿は自動で片付きます。</p>'+
     '<h2>見出しを付ける</h2><p>上の帯の「H1」〜「H4」で見出しにします。もう一度押すと本文に戻ります。<span class="cm" data-c="'+cm+'">noteを選ぶと、ボタンが「大見出し」「小見出し」に変わります。</span></p>'+
-    '<h3>書式を付ける</h3><ul><li><b>太字</b>は⌘B、リンクは⌘K</li><li>行の頭に「- 」で箇条書き、「1. 」で番号付きリスト</li><li>引用と表は、右クリックのメニューから</li></ul>'+
+    '<h3>書式を付ける</h3><ul><li><b>太字</b>は⌘B、リンクは⌘K</li><li>行の頭に「- 」で箇条書き、「1. 」で番号付きリスト</li><li>引用・表・コメントは、帯のアイコンから</li></ul>'+
     '<h2>画像を入れる</h2><p>帯の画像のアイコン、貼り付け、ドラッグで入れられます。画像はこの端末の中だけに保存し、ほかの端末では名前だけが表示されます。</p>'+
     '<h2>書き出す</h2><p>「原稿」メニューの「書き出す」から、Googleドキュメント用・note用・テキストでコピーできます。PDFもここから作れます。</p>'};
   return {cats:[c1],docs:[d],cur:d.id,curCat:c1.id};
@@ -781,6 +785,7 @@ function renderHeads(){
   const m=doc()?.mode||'g';
   $('#mG').classList.toggle('on',m==='g');$('#mN').classList.toggle('on',m==='n');
   $('#mG').setAttribute('aria-pressed',m==='g');$('#mN').setAttribute('aria-pressed',m==='n');
+  $('#bTable').hidden=m==='n';   /* noteは表を使えないため、noteモードでは表を入れられないようにする */
   $('#heads').innerHTML=HEADS[m].map(([l,t])=>'<button class="tab" type="button" data-h="'+t+'" aria-pressed="false">'+l+'</button>').join('');
   $('#heads').querySelectorAll('button').forEach(b=>{b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>setHeading(b.dataset.h))});
   updActive();
@@ -815,6 +820,7 @@ function updActive(){
   let st=false;try{st=document.queryCommandState('strikeThrough')&&!!b}catch(e){}
   $('#bStrike').classList.toggle('on',st);
   $('#bUl').classList.toggle('on',!!(b&&b.closest('ul')));$('#bOl').classList.toggle('on',!!(b&&b.closest('ol')));
+  $('#bQuote').classList.toggle('on',!!(b&&b.closest('blockquote')));
 }
 function setMode(m){
   const d=doc();if(!d||d.mode===m)return;
@@ -823,8 +829,10 @@ function setMode(m){
     const h1=ed.querySelectorAll('h1').length,h4=ed.querySelectorAll('h4').length;
     ed.querySelectorAll('h1,h4').forEach(h=>{const n=document.createElement(h.tagName==='H1'?'h2':'h3');n.innerHTML=h.innerHTML;h.replaceWith(n)});
     const msg=[];if(h1)msg.push('H1の'+h1+'か所を大見出し');if(h4)msg.push('H4の'+h4+'か所を小見出し');
+    const tb=ed.querySelectorAll('table').length;
     d.mode=m;touch(d);renderHeads();changed(true);
-    if(msg.length)toast(msg.join('、')+'にしました',()=>undo());
+    const tmsg=tb?'表が'+tb+'か所あります。noteには表がないため、note用の書き出しでは文字だけになります':'';
+    if(msg.length)toast(msg.join('、')+'にしました'+(tmsg?'。'+tmsg:''),()=>undo(),tmsg?9000:0);else if(tmsg)toast(tmsg,null,8000);
   }else{d.mode=m;touch(d);renderHeads();changed(true)}
 }
 $('#mG').addEventListener('click',()=>setMode('g'));$('#mN').addEventListener('click',()=>setMode('n'));
@@ -842,6 +850,10 @@ $('#bLink').addEventListener('click',linkDlg);
 function setFocus(on){document.documentElement.classList.toggle('focus',on);closeMenus();setTimeout(()=>{renderComments();ed.focus({preventScroll:true})},30)}
 $('#bFocus').addEventListener('click',()=>setFocus(true));
 $('#bFocusOff').addEventListener('click',()=>setFocus(false));
+function toggleQuote(){restoreRange();const b=curBlock();exec('formatBlock',b&&b.closest('blockquote')?'<p>':'<blockquote>')}
+$('#bQuote').addEventListener('click',toggleQuote);
+$('#bTable').addEventListener('click',insertTable);
+$('#bCmt').addEventListener('click',addComment);
 $('#bImg').addEventListener('click',()=>{pickFor=null;$('#fileImg').click()});
 function linkDlg(){
   restoreRange();const s=getSelection();const r=s.rangeCount?s.getRangeAt(0).cloneRange():null;
@@ -943,7 +955,8 @@ function clean(src){
     if(tg==='SPAN'&&/line-through/.test(st))k='s';
     if(tg==='DIV')k='p';
     if(!k){out.appendChild(clean(n));return}
-    if(doc()?.mode==='n'){if(k==='h1')k='h2';if(k==='h4')k='h3'}
+    if(doc()?.mode==='n'){if(k==='h1')k='h2';if(k==='h4')k='h3';
+      if(k==='table'){n.querySelectorAll('tr').forEach(tr=>{const p=document.createElement('p');p.textContent=[...tr.children].map(c=>c.textContent.trim()).join('　');out.appendChild(p)});return}}
     const e=document.createElement(k);
     if(k==='a'){const h=n.getAttribute('href');if(h&&/^(https?:|mailto:)/.test(h))e.setAttribute('href',h);else{out.appendChild(clean(n));return}}
     e.appendChild(clean(n));out.appendChild(e);
@@ -1225,6 +1238,8 @@ function addComment(){
   restoreRange();const s=getSelection();if(!s.rangeCount||s.isCollapsed){toast('コメントを付ける文字を選んでください');return}
   const r=s.getRangeAt(0);
   const blk=n=>(n.nodeType===3?n.parentNode:n).closest('p,li,h1,h2,h3,h4,blockquote,td,th');
+  /* 段落を3回押して選んだときなど、選択の終わりが次の段落の先頭にかかっているだけなら、元の段落の終わりまでにする */
+  {const sb=blk(r.startContainer),eb=blk(r.endContainer);if(sb&&eb&&sb!==eb){const t=document.createRange();t.setStart(eb,0);t.setEnd(r.endContainer,r.endOffset);if(t.toString()===''){r.setEnd(sb,sb.childNodes.length)}}}
   if(blk(r.startContainer)!==blk(r.endContainer)||!blk(r.startContainer)){toast('コメントは1つの段落の中で選んでください');return}
   pushUndo();const id=uid();const sp=document.createElement('span');sp.className='cm';sp.dataset.c=id;
   try{r.surroundContents(sp)}catch(e){sp.appendChild(r.extractContents());r.insertNode(sp)}
@@ -1247,11 +1262,6 @@ ed.addEventListener('contextmenu',e=>{
     {sep:1}]:[];
   openMenu({x:e.clientX,y:e.clientY},[
     ...tbl,
-    {t:'引用',on:()=>{const b=curBlock();exec('formatBlock',b&&b.closest('blockquote')?'<p>':'<blockquote>')}},
-    {t:'表を入れる',on:insertTable},
-    {sep:1},
-    {t:'コメントを付ける',dis:!has,on:addComment},
-    {sep:1},
     {t:'切り取り',k:'⌘X',dis:!has,on:()=>{restoreRange();pushUndo();document.execCommand('cut');changed(true)}},
     {t:'コピー',k:'⌘C',dis:!has,on:()=>{restoreRange();document.execCommand('copy')}},
     {t:'貼り付け',k:'⌘V',on:()=>toast('貼り付けは⌘Vで行ってください')}
@@ -1287,6 +1297,7 @@ ed.addEventListener('keydown',e=>{
 });
 function placeIn(c){if(!c)return;const r=document.createRange();r.selectNodeContents(c);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r)}
 function insertTable(){
+  if(doc()?.mode==='n'){toast('noteモードでは表を使えません');return}
   const cells=n=>Array.from({length:3},()=>'<'+n+'><br></'+n+'>').join('');
   exec('insertHTML','<table><tbody><tr>'+cells('th')+'</tr><tr>'+cells('td')+'</tr><tr>'+cells('td')+'</tr></tbody></table><p><br></p>');
 }
@@ -1503,7 +1514,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','右クリックのメニュー'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['以前の版','「原稿」メニュー。この端末に自動で残した版に戻せる'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「書き出す」']];
+  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['以前の版','「原稿」メニュー。この端末に自動で残した版に戻せる'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「書き出す」']];
   dialog({title:'ヘルプ',cancel:false,body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><p class="small">「その他」の「同期」でログインすると、ほかの端末と同期します。画像は同期せず、この端末の中だけに保存します。</p>'});
 }
 
