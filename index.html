@@ -82,6 +82,21 @@ html.ipadapp .stats .col{display:none}
 html.ipadapp .bar{position:fixed;top:0;left:0;right:0;z-index:20;height:calc(55px + var(--bt));padding-top:var(--bt)}
 html.ipadapp .layout{margin-top:calc(55px + var(--bt));height:calc(100% - 55px - var(--bt))}
 html.ipadapp.syncwait #page{opacity:1}
+/* 集中モード：左右のパネルと帯を隠し、原稿だけを表示する。ページは幅880pxまでにして中央に置く。
+   iPadのホーム画面のアプリでは、上端のぼかしを防ぐため帯を消さず、中身を隠した細い帯として残し、タイトル・今いる見出し・文字数だけを出す（Bunpitu と同じ） */
+html.focus #side,html.focus #cmts{display:none}
+html.focus .pw{max-width:880px;margin:0 auto}
+html.focus:not(.ipadapp) .bar{display:none}
+html.focus:not(.ipadapp) .layout{height:100%}
+html.ipadapp{--fbh:calc(env(safe-area-inset-top,0px) + 14px + max(0px, 26px - env(safe-area-inset-top,0px)))}
+html.ipadapp.focus .bar{height:var(--fbh);padding-top:0;overflow:hidden}
+html.ipadapp.focus .bar>*:not(#topInfo){visibility:hidden}
+html.ipadapp.focus #topInfo{height:calc(14px + max(0px, 26px - env(safe-area-inset-top,0px)))}
+html.ipadapp.focus .layout{margin-top:var(--fbh);height:calc(100% - var(--fbh))}
+#bFocusOff{display:none;position:fixed;z-index:30;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 12px);width:38px;height:38px;align-items:center;justify-content:center;padding:0;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);opacity:.55}
+#bFocusOff:hover{opacity:1}#bFocusOff svg{width:18px;height:18px}
+html.focus #bFocusOff{display:inline-flex}
+html.ipadapp.focus #bFocusOff{top:calc(var(--fbh) + 8px)}
 .lgbox{display:flex;flex-direction:column;border:1px solid var(--edge);border-radius:5px;background:var(--paper);overflow:hidden}
 .lgbox:focus-within{border-color:var(--accent)}
 .lgbox input{border:0;outline:none;background:transparent;height:40px;padding:0 12px;font:inherit;font-size:14px;color:var(--ink);width:100%}
@@ -276,6 +291,8 @@ html.touch .menu .mi{height:40px}
   <button class="tb" id="bDoc" type="button" aria-haspopup="menu" aria-expanded="false">原稿</button>
   <button class="tb" id="bLook" type="button" aria-haspopup="menu" aria-expanded="false">外見</button>
   <button class="tb" id="bMore" type="button" aria-haspopup="menu" aria-expanded="false">その他</button>
+  <span class="sp"></span>
+  <button class="ib" id="bFocus" type="button" aria-label="集中モード（原稿だけを表示）" title="集中モード（原稿だけを表示）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg></button>
   <span class="grow"></span>
   <div class="stats" aria-live="polite">
     <div class="col"><span><b id="sNet">0</b>文字</span><span id="sSelW" hidden>選択中 <b id="sSel">0</b>文字</span></div>
@@ -327,6 +344,7 @@ html.touch .menu .mi{height:40px}
 </div>
 <input type="file" id="fileImg" accept="image/*" hidden>
 <input type="file" id="fileBk" accept=".json,application/json" hidden>
+<button id="bFocusOff" type="button" aria-label="集中モードを終える" title="集中モードを終える（Esc）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/></svg></button>
 <div id="menus"></div>
 <div id="scrim" hidden></div>
 <div id="toast" hidden role="status"></div>
@@ -334,7 +352,7 @@ html.touch .menu .mi{height:40px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.00';
+const VERSION='1.01';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -822,6 +840,9 @@ function insertHr(){restoreRange();const b=curBlock();pushUndo();if(b&&b.tagName
 $('#bUl').addEventListener('click',()=>exec('insertUnorderedList'));
 $('#bOl').addEventListener('click',()=>exec('insertOrderedList'));
 $('#bLink').addEventListener('click',linkDlg);
+function setFocus(on){document.documentElement.classList.toggle('focus',on);closeMenus();setTimeout(()=>{renderComments();ed.focus({preventScroll:true})},30)}
+$('#bFocus').addEventListener('click',()=>setFocus(true));
+$('#bFocusOff').addEventListener('click',()=>setFocus(false));
 $('#bImg').addEventListener('click',()=>{pickFor=null;$('#fileImg').click()});
 function linkDlg(){
   restoreRange();const s=getSelection();const r=s.rangeCount?s.getRangeAt(0).cloneRange():null;
@@ -898,7 +919,7 @@ function normalize(){
 }
 document.addEventListener('keydown',e=>{
   const m=e.metaKey||e.ctrlKey;
-  if(e.key==='Escape'){closeMenus();closePops()}
+  if(e.key==='Escape'){if(document.documentElement.classList.contains('focus')&&!$('#menus').children.length&&$('#scrim').hidden&&!document.querySelector('.pop'))setFocus(false);closeMenus();closePops()}
   if(!m)return;
   if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;
   const k=e.key.toLowerCase();
@@ -1484,7 +1505,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','右クリックのメニュー'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['以前の版','「原稿」メニュー。この端末に自動で残した版に戻せる'],['書き出し','「原稿」メニューの「書き出す」']];
+  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','右クリックのメニュー'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['以前の版','「原稿」メニュー。この端末に自動で残した版に戻せる'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「書き出す」']];
   dialog({title:'ヘルプ',cancel:false,body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><p class="small">「その他」の「同期」でログインすると、ほかの端末と同期します。画像は同期せず、この端末の中だけに保存します。</p>'});
 }
 
