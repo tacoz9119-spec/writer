@@ -118,7 +118,7 @@ html.touch .lgbox input{font-size:16px}
 .layout{display:flex;height:calc(100% - 55px - env(safe-area-inset-top,0px))}
 /* 左パネル */
 #side{flex:0 0 245px;width:245px;background:var(--bar);border-right:1px solid var(--edge);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
-.ptabs{display:flex;flex:0 0 auto}
+.ptabs{display:flex;flex:0 0 auto;justify-content:space-between}   /* 余った幅はタブのあいだに均等に配る（文字の幅は書体で変わるため、決まった数値にしない） */
 .ptabs .tab{padding:0 7px}   /* Writer だけの例外：左パネル245pxにタブ5つ（原稿・構造・参照・校正・検索）を一列に収めるため、左右の余白を12px→7pxにする */
 .pane{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin:0 -12px;padding:0 12px 8px}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px}
@@ -400,7 +400,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.11';
+const VERSION='1.12';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
