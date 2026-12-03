@@ -19,7 +19,7 @@
    IDEA: Googleドキュメントの代わりになる、横書きの原稿用紙
    PICTURE: 白いページそのもの（左に原稿の一覧、右にコメント）
    COLOUR and TYPE: シリーズ共通の灰色の机・白い紙・赤茶の強調・青のカーソル／UIは14px、本文は16px
-   LAYOUT: 帯55px＋左パネル250px＋ページ（幅いっぱい）＋右パネル（コメント）180px */
+   LAYOUT: 帯55px＋左パネル245px＋ページ（幅いっぱい）＋右パネル（コメント）180px */
 :root{
   --desk:#E6E9E9;--paper:#FCFCFB;--bar:#F5F6F6;--edge:#CDD2D3;--rule:#8E9597;--rule-soft:#D3D7D8;
   --ink:#1D2224;--muted:#5C6668;--accent:#B23F27;--caret:#2563EB;--pill:#ECEFEF;--pillh:#DDE2E3;
@@ -42,7 +42,8 @@ html.fs-s{--fs:15px}html.fs-l{--fs:18px}
 html.serif{--f-text:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--desk);color:var(--ink);font:14px/1.5 var(--f-ui);overflow:hidden;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:14px/1.5 var(--f-ui);overflow:hidden;-webkit-text-size-adjust:100%;font-feature-settings:"palt"}   /* 帯・パネル・メニューの文字は、かなや長音の左右の空きを詰める（プロポーショナルの字詰め） */
+button,input,textarea,select{font-feature-settings:inherit}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--caret);outline-offset:1px}
 [hidden]{display:none!important}
@@ -116,7 +117,7 @@ html.touch .lgbox input{font-size:16px}
 
 .layout{display:flex;height:calc(100% - 55px - env(safe-area-inset-top,0px))}
 /* 左パネル */
-#side{flex:0 0 250px;width:250px;background:var(--bar);border-right:1px solid var(--edge);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+#side{flex:0 0 245px;width:245px;background:var(--bar);border-right:1px solid var(--edge);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .ptabs{display:flex;flex:0 0 auto}
 .ptabs .tab{padding:0 10px}   /* Writer だけの例外：左パネル250pxにタブ4つを一列に収めるため、左右の余白を12px→10pxにする */
 .pane{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin:0 -12px;padding:0 12px 8px}
@@ -166,7 +167,7 @@ html.touch .lgbox input{font-size:16px}
 #main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden}
 .row{display:flex;align-items:stretch;min-height:100%;position:relative}
 .pw{flex:1 1 auto;min-width:0;padding:16px 16px 40vh}   /* ページのまわりの灰色の幅は、上下左右とも16px（Bunpitu と同じ） */
-#page{background:var(--paper);box-shadow:var(--shadow);padding:48px 64px 64px;font-family:var(--f-text);font-size:var(--fs);line-height:1.9;min-height:70vh;position:relative}
+#page{font-feature-settings:normal;background:var(--paper);box-shadow:var(--shadow);padding:48px 64px 64px;font-family:var(--f-text);font-size:var(--fs);line-height:1.9;min-height:70vh;position:relative}
 #titleEd{font-size:1.625em;font-weight:700;line-height:1.5;margin:0 0 24px;outline:none;overflow-wrap:anywhere}
 #ed{outline:none;overflow-wrap:anywhere;caret-color:var(--caret)}
 #titleEd{caret-color:var(--caret)}
@@ -355,7 +356,7 @@ html.touch .menu .mi{height:40px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.04';
+const VERSION='1.05';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
