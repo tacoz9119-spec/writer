@@ -23,7 +23,7 @@
 :root{
   --desk:#E6E9E9;--paper:#FCFCFB;--bar:#F5F6F6;--edge:#CDD2D3;--rule:#8E9597;--rule-soft:#D3D7D8;
   --ink:#1D2224;--muted:#5C6668;--accent:#B23F27;--caret:#2563EB;--pill:#ECEFEF;--pillh:#DDE2E3;
-  --hit:rgba(214,168,30,.30);--hitline:#D6A81E;--link:#1D4FB8;--scrim:rgba(20,26,28,.42);
+  --hit:rgba(214,168,30,.30);--lintsel:rgba(178,63,39,.16);--hitcur:rgba(214,168,30,.62);--hitline:#D6A81E;--link:#1D4FB8;--scrim:rgba(20,26,28,.42);
   --shadow:0 1px 2px rgba(30,38,40,.10),0 6px 18px rgba(30,38,40,.07);
   --f-ui:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
   --f-text:var(--f-ui);--fs:16px;color-scheme:light
@@ -31,12 +31,12 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]):not(.ap-light){
   --desk:#131718;--paper:#1E2325;--bar:#181D1E;--edge:#343C3E;--rule:#737B7E;--rule-soft:#394043;
   --ink:#E7E4DD;--muted:#98A2A4;--accent:#E5835F;--caret:#6EA8FE;--pill:#232A2C;--pillh:#30393B;
-  --hit:rgba(232,190,60,.26);--hitline:#C9A33A;--link:#8DB6FF;--scrim:rgba(0,0,0,.55);
+  --hit:rgba(232,190,60,.26);--lintsel:rgba(229,131,95,.24);--hitcur:rgba(232,190,60,.55);--hitline:#C9A33A;--link:#8DB6FF;--scrim:rgba(0,0,0,.55);
   --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);color-scheme:dark}}
 :root[data-theme=dark]:not(.ap-light),:root.ap-dark{
   --desk:#131718;--paper:#1E2325;--bar:#181D1E;--edge:#343C3E;--rule:#737B7E;--rule-soft:#394043;
   --ink:#E7E4DD;--muted:#98A2A4;--accent:#E5835F;--caret:#6EA8FE;--pill:#232A2C;--pillh:#30393B;
-  --hit:rgba(232,190,60,.26);--hitline:#C9A33A;--link:#8DB6FF;--scrim:rgba(0,0,0,.55);
+  --hit:rgba(232,190,60,.26);--lintsel:rgba(229,131,95,.24);--hitcur:rgba(232,190,60,.55);--hitline:#C9A33A;--link:#8DB6FF;--scrim:rgba(0,0,0,.55);
   --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);color-scheme:dark}
 html.fs-s{--fs:15px}html.fs-l{--fs:18px}
 html.serif{--f-text:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif}
@@ -119,7 +119,7 @@ html.touch .lgbox input{font-size:16px}
 /* 左パネル */
 #side{flex:0 0 245px;width:245px;background:var(--bar);border-right:1px solid var(--edge);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .ptabs{display:flex;flex:0 0 auto}
-.ptabs .tab{padding:0 10px}   /* Writer だけの例外：左パネル250pxにタブ4つを一列に収めるため、左右の余白を12px→10pxにする */
+.ptabs .tab{padding:0 7px}   /* Writer だけの例外：左パネル245pxにタブ5つ（原稿・構造・参照・校正・検索）を一列に収めるため、左右の余白を12px→7pxにする */
 .pane{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin:0 -12px;padding:0 12px 8px}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px}
 .catbtn{display:inline-flex;align-items:center;gap:4px;height:32px;border:0;background:transparent;font-size:14px;font-weight:700;padding:0 2px;overflow:hidden;text-overflow:ellipsis}
@@ -169,7 +169,26 @@ html.touch .lgbox input{font-size:16px}
 .bit.nt .ng{color:var(--accent)}
 .hr{height:1px;background:var(--edge);margin:4px 0;flex:0 0 1px}
 .lint{display:block;width:100%;text-align:left;border:0;border-radius:5px;background:transparent;padding:6px}
-.lint:hover{background:var(--pill)}
+.lint:hover,.lint.on{background:var(--pill)}
+/* 校正の指摘を本文に表示（本文のHTMLには何も足さず、画面に重ねて描くだけ） */
+::highlight(lint){text-decoration:underline wavy var(--accent);text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
+::highlight(lintsel){background-color:var(--lintsel);text-decoration:underline wavy var(--accent);text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
+.sw{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none;-webkit-user-select:none}
+.sw input{position:absolute;opacity:0;width:0;height:0}
+.sw i{position:relative;flex:0 0 30px;width:30px;height:18px;border-radius:9px;background:var(--rule);transition:background .15s}
+.sw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.sw input:checked+i{background:var(--caret)}
+.sw input:checked+i::after{left:14px}
+.sw input:focus-visible+i{outline:2px solid var(--caret);outline-offset:2px}
+#pLint .meta{align-items:center;padding:0 2px 0 6px}
+/* 検索 */
+::highlight(find){background-color:var(--hit)}
+::highlight(findcur){background-color:var(--hitcur)}
+#pFind{gap:8px}
+#pFind .meta{align-items:center;padding:0 2px 0 6px}
+#pFind .fb{display:flex;gap:10px}
+#pFind .add{height:28px;font-size:13px}
+#pFind .add:disabled{opacity:.4;cursor:default}
 .lint .k{font-size:12px;font-weight:700;color:var(--accent)}
 .lint .s{display:block;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 
@@ -324,9 +343,10 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
   <aside id="side" aria-label="サイドパネル">
     <div class="ptabs" role="tablist">
       <button class="tab" role="tab" data-tab="docs" type="button">原稿</button>
-      <button class="tab" role="tab" data-tab="toc" type="button">見出し</button>
-      <button class="tab" role="tab" data-tab="board" type="button">ボード</button>
+      <button class="tab" role="tab" data-tab="toc" type="button">構造</button>
+      <button class="tab" role="tab" data-tab="board" type="button">参照</button>
       <button class="tab" role="tab" data-tab="lint" type="button">校正</button>
+      <button class="tab" role="tab" data-tab="find" type="button">検索</button>
     </div>
     <div class="pane" id="pDocs">
       <div class="hrow">
@@ -350,8 +370,14 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
       <div class="bsec" id="bsMemos"></div>
     </div>
     <div class="pane" id="pLint" hidden>
-      <div class="meta"><span id="lintCap"></span></div>
+      <div class="meta"><span id="lintCap"></span><label class="sw">本文に表示<input type="checkbox" id="lintMark"><i></i></label></div>
       <div id="lints"></div>
+    </div>
+    <div class="pane" id="pFind" hidden>
+      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="fq" type="search" placeholder="この原稿を検索" aria-label="この原稿の中を検索" autocomplete="off" enterkeyhint="search"></label>
+      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11l-3-3"/><path d="M20 17H9l3 3"/></svg><input id="fr" type="text" placeholder="置き換える語" aria-label="置き換える語" autocomplete="off"></label>
+      <div class="meta"><span id="findCap"></span><span class="fb"><button class="add" id="fRep" type="button">置き換え</button><button class="add" id="fAll" type="button">すべて置き換え</button></span></div>
+      <div id="finds"></div>
     </div>
   </aside>
   <main id="main">
@@ -374,7 +400,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.09';
+const VERSION='1.11';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -404,7 +430,7 @@ function sampleState(){
   const c1={id:DEF_CAT,name:'未分類',mode:'g',rules:[]};
   const cm=uid();
   const d={id:uid(),cat:c1.id,mode:'g',created:now(),updatedAt:now(),dirty:false,remoteAt:0,rparts:0,deleted:false,sample:true,title:'Writerの使い方（サンプルの原稿）',
-    memos:[{id:uid(),t:'ボードの「この原稿のメモ」の例です。構成案のURLや取材メモを置きます。'}],
+    memos:[{id:uid(),t:'参照タブの「この原稿のメモ」の例です。構成案のURLや取材メモを置きます。'}],
     comments:{[cm]:{t:'コメントは書き出しには含まれません。',at:now()}},
     html:'<p>この原稿は使い方のサンプルです。読み終えたら、「原稿」メニューから削除できます。ログインしてほかの端末の原稿が届くと、手を入れていないこの原稿は自動で片付きます。</p>'+
     '<h2>見出しを付ける</h2><p>上の帯の「H1」〜「H4」で見出しにします。もう一度押すと本文に戻ります。<span class="cm" data-c="'+cm+'">noteを選ぶと、ボタンが「大見出し」「小見出し」に変わります。</span></p>'+
@@ -952,6 +978,7 @@ document.addEventListener('keydown',e=>{
   const m=e.metaKey||e.ctrlKey;
   if(e.key==='Escape'){if(document.documentElement.classList.contains('focus')&&!$('#menus').children.length&&$('#scrim').hidden&&!document.querySelector('.pop'))setFocus(false);closeMenus();closePops()}
   if(!m)return;
+  if(e.key.toLowerCase()==='f'&&!e.shiftKey&&!e.altKey){e.preventDefault();openFind();return}
   if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;
   const k=e.key.toLowerCase();
   if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
@@ -1028,7 +1055,7 @@ let rT=null;
 function changed(now_,keepUndo){
   editVersion++;
   save();updStats();updActive();
-  clearTimeout(rT);rT=setTimeout(()=>{normalize();renderToc();renderLint();renderComments();renderCards()},now_?0:350);
+  clearTimeout(rT);rT=setTimeout(()=>{normalize();renderToc();renderLint();renderFind();renderComments();renderCards()},now_?0:350);
 }
 function commitDoc(){
   if(!S||openedId!==S.cur)return;
@@ -1278,8 +1305,12 @@ const YURE=[
   ['コンピューター',['コンピューター','コンピュータ(?!ー)']],['インターフェース',['インターフェース','インタフェース','インターフェイス']]
 ].map(([k,vs])=>[k,vs.map(v=>new RegExp(v,'g'))]);
 let lintHits=[];
+const HL=!!(window.Highlight&&window.CSS&&CSS.highlights);
+let lintSel=-1;
 function renderLint(){
-  lintHits=[];
+  /* 前に選んでいた指摘は、同じ場所・同じ種類が残っていれば選んだままにする */
+  const prev=lintHits[lintSel];lintHits=[];
+  const mk=$('#lintMark');mk.checked=S.prefs.lintMark!==false;mk.closest('.sw').hidden=!HL;
   /* 表記ゆれ：原稿全体で書き方ごとの数を数え、2通り以上あれば、いちばん多い書き方以外を知らせる */
   const all=bodyText(ed)+titleEd.textContent,yure=[];
   YURE.forEach(([k,res])=>{const cnt=res.map(re=>(all.match(re)||[]).length);if(cnt.filter(n=>n>0).length<2)return;
@@ -1287,19 +1318,89 @@ function renderLint(){
     res.forEach((re,i)=>{if(i!==top&&cnt[i])yure.push([new RegExp(re.source,'g'),'表記ゆれ（'+names.join('／')+'。多いのは「'+names[top]+'」）'])})});
   const nots=(cat().notation||[]);
   ed.querySelectorAll('p,li,h1,h2,h3,h4,blockquote,td,th').forEach(b=>{if(b.querySelector('p,li'))return;lintBlock(b,yure,nots).forEach(h=>lintHits.push([b,...h]))});
+  lintSel=prev?lintHits.findIndex(h=>h[0]===prev[0]&&h[1]===prev[1]&&h[3]===prev[3]):-1;
   $('#lintCap').textContent=lintHits.length?lintHits.length+'か所':'見つかった箇所はありません';
-  $('#lints').innerHTML=lintHits.map(([b,i,l,k],n)=>{const t=b.textContent;const s=t.slice(Math.max(0,i-14),i),w=t.slice(i,i+l),a=t.slice(i+l,i+l+14);return '<button class="lint" type="button" data-n="'+n+'"><span class="k">'+k+'</span><span class="s">'+esc(s)+'<mark>'+esc(w)+'</mark>'+esc(a)+'</span></button>'}).join('');
+  $('#lints').innerHTML=lintHits.map(([b,i,l,k],n)=>{const t=b.textContent;const s=t.slice(Math.max(0,i-14),i),w=t.slice(i,i+l),a=t.slice(i+l,i+l+14);return '<button class="lint'+(n===lintSel?' on':'')+'" type="button" data-n="'+n+'"><span class="k">'+k+'</span><span class="s">'+esc(s)+'<mark>'+esc(w)+'</mark>'+esc(a)+'</span></button>'}).join('');
+  paintLint();
 }
+/* 校正の印：CSS Custom Highlight API で本文に重ねて描く。保存・書き出しには入らない */
+function paintLint(){
+  if(!HL)return;
+  CSS.highlights.delete('lint');CSS.highlights.delete('lintsel');
+  if(S.prefs.lintMark===false)return;
+  const rs=[];let sel=null;
+  lintHits.forEach((h,n)=>{const r=rangeIn(h[0],h[1],h[2]);if(!r)return;if(n===lintSel)sel=r;else rs.push(r)});
+  if(rs.length)CSS.highlights.set('lint',new Highlight(...rs));
+  if(sel)CSS.highlights.set('lintsel',new Highlight(sel));
+}
+addEventListener('beforeprint',()=>{if(HL){CSS.highlights.delete('lint');CSS.highlights.delete('lintsel')}});
+addEventListener('afterprint',()=>{if(S)paintLint()});
 function rangeIn(block,i,l){const w=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);let t,acc=0,r=document.createRange(),st=false;while(t=w.nextNode()){if(!st&&acc+t.length>i){r.setStart(t,i-acc);st=true}if(st&&acc+t.length>=i+l){r.setEnd(t,i+l-acc);return r}acc+=t.length}return null}
-$('#lints').addEventListener('click',e=>{const b=e.target.closest('.lint');if(!b)return;const h=lintHits[+b.dataset.n];if(!h)return;const r=rangeIn(h[0],h[1],h[2]);if(!r)return;h[0].scrollIntoView({block:'center',behavior:'smooth'});ed.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(r)});
+$('#lintMark').addEventListener('change',e=>{S.prefs.lintMark=e.target.checked;paintLint();save()});
+$('#lints').addEventListener('click',e=>{const b=e.target.closest('.lint');if(!b)return;const h=lintHits[+b.dataset.n];if(!h)return;const r=rangeIn(h[0],h[1],h[2]);if(!r)return;lintSel=+b.dataset.n;document.querySelectorAll('#lints .lint').forEach(x=>x.classList.toggle('on',x===b));paintLint();h[0].scrollIntoView({block:'center',behavior:'smooth'});ed.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(r)});
+
+/* ---------- 検索（開いている原稿の中。題名と本文） ---------- */
+let findHits=[],findCur=0,findT;
+function findBlocks(){const a=[titleEd];ed.querySelectorAll('p,li,h1,h2,h3,h4,blockquote,td,th').forEach(b=>{if(!b.querySelector('p,li'))a.push(b)});return a}
+function renderFind(){
+  const q=$('#fq').value;findHits=[];
+  if(q)findBlocks().forEach(b=>{const t=b.textContent;let i=0;while((i=t.indexOf(q,i))>-1){findHits.push([b,i,q.length]);i+=q.length}});
+  findCur=Math.max(0,Math.min(findCur,findHits.length-1));
+  $('#fRep').disabled=$('#fAll').disabled=!findHits.length;
+  $('#finds').innerHTML=findHits.map(([b,i,l],n)=>{const t=b.textContent;return '<button class="lint'+(n===findCur?' on':'')+'" type="button" data-n="'+n+'"><span class="s">'+esc(t.slice(Math.max(0,i-14),i))+'<mark>'+esc(t.slice(i,i+l))+'</mark>'+esc(t.slice(i+l,i+l+14))+'</span></button>'}).join('');
+  capFind();paintFind();
+}
+function capFind(){const q=$('#fq').value;$('#findCap').textContent=!q?'':findHits.length?(findCur+1)+'／'+findHits.length+'件':'見つかりません'}
+function paintFind(){
+  if(!HL)return;
+  CSS.highlights.delete('find');CSS.highlights.delete('findcur');
+  if(S.prefs.tab!=='find'||!findHits.length)return;
+  const rs=[];let cur=null;
+  findHits.forEach((h,n)=>{const r=rangeIn(h[0],h[1],h[2]);if(!r)return;if(n===findCur)cur=r;else rs.push(r)});
+  if(rs.length)CSS.highlights.set('find',new Highlight(...rs));
+  if(cur)CSS.highlights.set('findcur',new Highlight(cur));
+}
+function goFind(n){
+  if(!findHits.length)return;
+  findCur=(n+findHits.length)%findHits.length;
+  document.querySelectorAll('#finds .lint').forEach((x,i)=>x.classList.toggle('on',i===findCur));
+  const li=$('#finds').children[findCur];if(li)li.scrollIntoView({block:'nearest'});
+  capFind();paintFind();
+  const h=findHits[findCur],r=rangeIn(h[0],h[1],h[2]);if(!r)return;
+  const m=$('#main'),rr=r.getBoundingClientRect(),mr=m.getBoundingClientRect();
+  if(rr.top<mr.top+40||rr.bottom>mr.bottom-40)m.scrollTo({top:m.scrollTop+rr.top-mr.top-mr.height/2,behavior:'smooth'});
+}
+function openFind(){
+  const sel=getSelection(),t=sel.rangeCount&&ed.contains(sel.anchorNode)?sel.toString():'';
+  if(t&&!/\n/.test(t))$('#fq').value=t;
+  if(S.prefs.tab!=='find'){S.prefs.tab='find';renderAllSide();save()}else renderFind();
+  const f=$('#fq');f.focus();f.select();
+}
+/* 置き換え：1か所ずつ／すべて。どちらも1回の「元に戻す」で戻せる */
+function replaceAt(h,txt){const r=rangeIn(h[0],h[1],h[2]);if(!r)return false;r.deleteContents();if(txt)r.insertNode(document.createTextNode(txt));h[0].normalize();return true}
+function afterReplace(){if(document.activeElement!==$('#fq')&&document.activeElement!==$('#fr'))$('#fr').focus();changed(true);renderFind()}
+$('#fRep').addEventListener('click',()=>{const h=findHits[findCur];if(!h)return;pushUndo();if(replaceAt(h,$('#fr').value))afterReplace()});
+$('#fAll').addEventListener('click',()=>{const n=findHits.length;if(!n)return;pushUndo();
+  /* 後ろから置き換えると、同じ段落の前の位置がずれない */
+  for(let i=n-1;i>=0;i--)replaceAt(findHits[i],$('#fr').value);
+  findCur=0;afterReplace();toast(n+'か所を置き換えました')});
+$('#fq').addEventListener('input',()=>{findCur=0;clearTimeout(findT);findT=setTimeout(renderFind,120)});
+$('#fq').addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='Enter'){e.preventDefault();const f=$('#fq'),first=!f.dataset.went;
+    /* 語を入れて最初のEnterは1件目へ、そのあとは次（⇧で前）へ */
+    if(first){clearTimeout(findT);renderFind()}goFind(first?(e.shiftKey?-1:0):findCur+(e.shiftKey?-1:1));f.dataset.went=1}
+  if(e.key==='Escape'){e.preventDefault();$('#fq').value='';delete $('#fq').dataset.went;renderFind()}});
+$('#fq').addEventListener('input',()=>delete $('#fq').dataset.went);
+$('#fr').addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'){e.preventDefault();$('#fRep').click()}});
+$('#finds').addEventListener('click',e=>{const b=e.target.closest('.lint');if(b)goFind(+b.dataset.n)});
 
 /* ---------- 左パネルのタブ ---------- */
-const PANES={docs:'#pDocs',toc:'#pToc',board:'#pBoard',lint:'#pLint'};
+const PANES={docs:'#pDocs',toc:'#pToc',board:'#pBoard',lint:'#pLint',find:'#pFind'};
 function renderAllSide(){
   const tab=S.prefs.tab||'docs';
   document.querySelectorAll('.ptabs .tab').forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
   Object.entries(PANES).forEach(([k,s])=>$(s).hidden=k!==tab);
-  renderCards();renderToc();renderBoard();renderLint();
+  renderCards();renderToc();renderBoard();renderLint();renderFind();
 }
 document.querySelectorAll('.ptabs .tab').forEach(b=>b.addEventListener('click',()=>{S.prefs.tab=b.dataset.tab;renderAllSide();save()}));
 
@@ -1616,7 +1717,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','ボードの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「書き出す」']];
+  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['検索','左パネルの「検索」タブか⌘F。Enterで次、⇧Enterで前へ。置き換える語を入れて「置き換え」「すべて置き換え」'],['校正の印','校正タブの「本文に表示」で、指摘した箇所に本文で波線を引く。一覧で選んだ箇所は背景も付く'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','参照タブの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「書き出す」']];
   dialog({title:'ヘルプ',cancel:false,body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><p class="small">「その他」の「ログイン…」でログインすると、ほかの端末と同期します。画像は同期せず、この端末の中だけに保存します。</p><p class="small">Writer Version '+VERSION+'</p>'});
 }
 
