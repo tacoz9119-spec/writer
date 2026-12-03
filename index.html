@@ -157,6 +157,11 @@ html.touch .lgbox input{font-size:16px}
 .bform{background:var(--desk);border-radius:5px;padding:7px 10px}
 .bform textarea{width:100%;border:0;background:transparent;font:inherit;font-size:14px;line-height:1.5;color:var(--ink);resize:none;outline:none;padding:0}
 .bform .hint{font-size:12px;color:var(--muted)}
+.bform input{width:100%;height:30px;border:0;border-bottom:1px solid var(--edge);background:transparent;font:inherit;font-size:14px;color:var(--ink);outline:none;padding:0}
+.bform input+input{margin-top:4px}
+.bit.nt .c{white-space:normal}
+.bit.nt .arw{color:var(--muted);margin:0 6px}
+.bit.nt .ng{color:var(--accent)}
 .hr{height:1px;background:var(--edge);margin:4px 0;flex:0 0 1px}
 .lint{display:block;width:100%;text-align:left;border:0;border-radius:5px;background:transparent;padding:6px}
 .lint:hover{background:var(--pill)}
@@ -335,6 +340,8 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
     <div class="pane" id="pBoard" hidden>
       <div class="bsec" id="bsRules"></div>
       <div class="hr"></div>
+      <div class="bsec" id="bsNot"></div>
+      <div class="hr"></div>
       <div class="bsec" id="bsMemos"></div>
     </div>
     <div class="pane" id="pLint" hidden>
@@ -362,7 +369,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.06';
+const VERSION='1.08';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -415,7 +422,7 @@ async function doSave(){
 }
 function touch(d){if(!d)return;d.updatedAt=now();d.dirty=true;d._touch=true;d.sample=false}
 function touchCats(){catsMeta.updatedAt=now();catsMeta.dirty=true;catsMeta._touch=true}
-function touchBoard(s){if(s==='r')touchCats();else touch(doc())}
+function touchBoard(s){if(s==='r'||s==='n')touchCats();else touch(doc())}
 const live=()=>S.docs.filter(d=>!d.deleted);
 const catOf=d=>S.cats.some(c=>c.id===d.cat)?d.cat:S.cats[0].id;
 const cat=()=>S.cats.find(c=>c.id===S.curCat)||S.cats[0];
@@ -1158,20 +1165,45 @@ function bitHTML(it,scope){
   else c=esc(t).replace(/https?:\/\/[^\s<]+/g,m=>'<a href="'+m+'" target="_blank" rel="noopener">'+m+'</a>');
   return '<div class="bit" draggable="true" data-id="'+it.id+'" data-s="'+scope+'"><div class="c">'+c+'</div><button class="ib" type="button" data-copy aria-label="コピー" title="コピー">'+ICON_COPY+'</button></div>'
 }
+/* 表記ルール：「使わない語→使う語」。使う語が空なら「この語は使わない」 */
+function notHTML(it){
+  return '<div class="bit nt" data-id="'+it.id+'" data-s="n"><div class="c"><span class="ng">'+esc(it.ng)+'</span>'+(it.ok?'<span class="arw">→</span>'+esc(it.ok):'<span class="arw">は使わない</span>')+'</div></div>'
+}
+function notForm(it){
+  return '<div class="bform"'+(it?' style="flex:1"':'')+'><input type="text" id="nNg" placeholder="使わない語（例：の際）" value="'+esc(it?it.ng:'')+'" aria-label="使わない語">'+
+    '<input type="text" id="nOk" placeholder="使う語（例：のとき。なくてもよい）" value="'+esc(it?it.ok:'')+'" aria-label="使う語"><div class="hint">Enterで'+(it?'決定':'追加')+'・Escでやめる</div></div>'
+}
 function bsec(scope){
-  const c=cat(),d=doc();const items=scope==='r'?c.rules:(d?.memos||[]);
-  const title=scope==='r'?esc(c.name)+'の決まりごと':'この原稿のメモ';
+  const c=cat(),d=doc();
+  if(scope==='n'){
+    c.notation=c.notation||[];const items=c.notation;
+    return '<div class="hrow"><b>表記ルール<small>'+items.length+'件</small></b><button class="add" type="button" data-add="n">＋追加</button></div>'+
+      (bAdding==='n'?notForm(null):'')+items.map(notHTML).join('');
+  }
+  const items=scope==='r'?c.rules:(d?.memos||[]);
+  const title=scope==='r'?'基本ルール':'この原稿のメモ';
   return '<div class="hrow"><b>'+title+'<small>'+items.length+'件</small></b><button class="add" type="button" data-add="'+scope+'">＋追加</button></div>'+
     (bAdding===scope?'<div class="bform"><textarea rows="2" id="bIn" placeholder="メモやURL"></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>':'')+
     items.map(it=>bitHTML(it,scope)).join('');
 }
+function bindNotForm(box,it){
+  const ng=box.querySelector('#nNg'),ok=box.querySelector('#nOk');if(!ng)return;
+  ng.focus();
+  const done=()=>{const a=ng.value.trim(),b=ok.value.trim();
+    if(a){const list=boardList('n');if(it){it.ng=a;it.ok=b}else list.unshift({id:uid(),ng:a,ok:b});touchCats();save();renderLint()}
+    bAdding=null;renderBoard()};
+  [ng,ok].forEach(x=>x.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;
+    if(e.key==='Enter'){e.preventDefault();if(x===ng&&!ok.value&&!it){ok.focus();return}done()}
+    if(e.key==='Escape'){e.preventDefault();bAdding=null;renderBoard()}}));
+}
 function renderBoard(){
-  $('#bsRules').innerHTML=bsec('r');$('#bsMemos').innerHTML=bsec('m');
+  $('#bsRules').innerHTML=bsec('r');$('#bsNot').innerHTML=bsec('n');$('#bsMemos').innerHTML=bsec('m');
+  if(bAdding==='n')bindNotForm($('#bsNot'),null);
   const i=$('#bIn');if(i){i.focus();i.addEventListener('keydown',e=>{if(e.isComposing)return;
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();const v=i.value.trim();if(v){boardList(bAdding).unshift({id:uid(),t:v});touchBoard(bAdding);save()}bAdding=null;renderBoard()}
     if(e.key==='Escape'){e.preventDefault();bAdding=null;renderBoard()}})}
 }
-function boardList(s){if(s==='r')return cat().rules;const d=doc();d.memos=d.memos||[];return d.memos}
+function boardList(s){if(s==='r')return cat().rules;if(s==='n'){const c=cat();c.notation=c.notation||[];return c.notation}const d=doc();d.memos=d.memos||[];return d.memos}
 $('#pBoard').addEventListener('click',e=>{
   const a=e.target.closest('[data-add]');if(a){bAdding=a.dataset.add;renderBoard();return}
   const cp=e.target.closest('[data-copy]');if(cp){const b=cp.closest('.bit');const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);copyText(it.t,'コピーしました')}
@@ -1179,6 +1211,14 @@ $('#pBoard').addEventListener('click',e=>{
 $('#pBoard').addEventListener('contextmenu',e=>{
   const b=e.target.closest('.bit');if(!b)return;e.preventDefault();
   const list=boardList(b.dataset.s),it=list.find(x=>x.id===b.dataset.id);
+  if(b.dataset.s==='n'){
+    openMenu({x:e.clientX,y:e.clientY},[
+      {t:'直す',on:()=>{b.innerHTML=notForm(it);bindNotForm(b,it)}},
+      {sep:1},
+      {t:'削除',on:()=>{const i=list.indexOf(it);list.splice(i,1);touchCats();renderBoard();renderLint();save();toast('表記ルールを削除しました',()=>{list.splice(i,0,it);touchCats();renderBoard();renderLint();save()})}}
+    ]);
+    return;
+  }
   openMenu({x:e.clientX,y:e.clientY},[
     {t:'本文に挿入',on:()=>{restoreRange();pushUndo();document.execCommand('insertText',false,it.t);changed(true)}},
     {t:'コピー',on:()=>copyText(it.t,'コピーしました')},
@@ -1187,7 +1227,7 @@ $('#pBoard').addEventListener('contextmenu',e=>{
     {t:'削除',on:()=>{const sc=b.dataset.s,i=list.indexOf(it);list.splice(i,1);touchBoard(sc);renderBoard();save();toast('メモを削除しました',()=>{list.splice(i,0,it);touchBoard(sc);renderBoard();save()})}}
   ]);
 });
-$('#pBoard').addEventListener('dragstart',e=>{const b=e.target.closest('.bit');if(!b)return;const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);e.dataTransfer.setData('text/plain',it.t)});
+$('#pBoard').addEventListener('dragstart',e=>{const b=e.target.closest('.bit');if(!b||b.dataset.s==='n')return;const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);e.dataTransfer.setData('text/plain',it.t)});
 function editBit(b,it){
   b.innerHTML='<div class="bform" style="flex:1"><textarea rows="3">'+esc(it.t)+'</textarea><div class="hint">Enterで決定・Escでやめる</div></div>';
   const i=b.querySelector('textarea');i.focus();
@@ -1196,17 +1236,50 @@ function editBit(b,it){
 
 /* ---------- 校正 ---------- */
 const PAIRS=[['「','」'],['『','』'],['（','）'],['【','】'],['(',')']];
-function lintBlock(b){
+function lintBlock(b,yure,nots){
   const t=b.textContent,out=[];let m;
+  RANUKI_RE.lastIndex=0;while(m=RANUKI_RE.exec(t))out.push([m.index,m[0].length,'ら抜き言葉（「'+m[1]+'られ」に）']);
+  DUPP.lastIndex=0;while(m=DUPP.exec(t))out.push([m.index,m[0].length,'助詞の重ね打ち']);
+  (yure||[]).forEach(([re,label])=>{re.lastIndex=0;while(m=re.exec(t))out.push([m.index,m[0].length,label])});
+  (nots||[]).forEach(n=>{if(!n.ng)return;let i=-1;while((i=t.indexOf(n.ng,i+1))>=0)out.push([i,n.ng.length,'表記ルール：'+(n.ok?n.ng+'→'+n.ok:n.ng+'は使わない')])});
   const re=/([。、，．！？!?])\1+|、。|。、|、、|[ 　]+[。、]/g;
   while(m=re.exec(t))out.push([m.index,m[0].length,/^\s/.test(m[0])?'句読点の前の空白':'句読点の重複']);
+  /* 文の終わり（。．！？）の後の空白。半角の!?は英文で後ろに空白を置くのがふつうなので、直前が日本語の文字のときだけ対象にする */
+  const re2=/([。．！？]|(?<=[^\x00-\x7F])[!?])([ \u3000]+)/g;
+  while(m=re2.exec(t))out.push([m.index+m[1].length,m[2].length,'文の終わりの後の空白']);
   PAIRS.forEach(([o,c])=>{let st=[];for(let i=0;i<t.length;i++){if(t[i]===o)st.push(i);else if(t[i]===c){if(st.length)st.pop();else out.push([i,1,'カッコの開き忘れ'])}}st.forEach(i=>out.push([i,1,'カッコの閉じ忘れ']))});
   return out.sort((a,b)=>a[0]-b[0]);
 }
+/* ら抜き言葉：「見れる」「来れない」など。「見れば」「来れば」は正しいので、後ろが「る・な・ま・た・て」のときだけ */
+const RANUKI=['見','来','着','寝','出','居','似','煮','干','射','得','経','食べ','決め','考え','起き','信じ','感じ','覚え','答え','変え','投げ','調べ','比べ','借り','降り','逃げ','受け','続け','助け','止め','見つけ','伝え','教え','覚え','落ち','生き','閉じ','開け','建て','育て','慣れ','忘れ','負け','着替え','見せ','任せ','寄せ'];
+const RANUKI_RE=new RegExp('('+[...new Set(RANUKI)].sort((a,b)=>b.length-a.length).join('|')+')れ(?=[るなまたて])','g');
+/* 助詞の重ね打ち：誤りになりやすい組み合わせだけ（「ものの」などの正しい並びは対象にしない） */
+const DUPP=/をを|がが/g;
+/* 表記ゆれ：同じ原稿に、同じ語の別の書き方が混ざっていたら知らせる（少ないほうの書き方を示す） */
+const YURE=[
+  ['できる',['出来(?=[るないまたてれ])','でき(?=[るないまたてれ])']],
+  ['ください',['下さい','ください']],
+  ['いただく',['頂(?=[くけきいか])','いただ(?=[くけきいか])']],
+  ['わかる',['分か(?=[るらりっれ])','わか(?=[るらりっれ])']],
+  ['すべて',['全て','すべて']],['さまざま',['様々','さまざま']],['あらかじめ',['予め','あらかじめ']],
+  ['および',['及び','および']],['または',['又は','または']],['ならびに',['並びに','ならびに']],
+  ['たくさん',['沢山','たくさん']],['ほとんど',['殆ど','ほとんど']],['ちょうど',['丁度','ちょうど']],
+  ['したがって',['従って','したがって']],['ぜひ',['是非','ぜひ']],['なぜ',['何故','なぜ']],
+  ['かかわらず',['関わらず','拘らず','かかわらず']],['子ども',['子供','子ども']],
+  ['おすすめ',['お勧め','お薦め','オススメ','おすすめ']],['ありがとう',['有難う','有り難う','ありがとう']],
+  ['ユーザー',['ユーザー','ユーザ(?!ー)']],['サーバー',['サーバー','サーバ(?!ー)']],['メモリー',['メモリー','メモリ(?!ー)']],
+  ['コンピューター',['コンピューター','コンピュータ(?!ー)']],['インターフェース',['インターフェース','インタフェース','インターフェイス']]
+].map(([k,vs])=>[k,vs.map(v=>new RegExp(v,'g'))]);
 let lintHits=[];
 function renderLint(){
   lintHits=[];
-  ed.querySelectorAll('p,li,h1,h2,h3,h4,blockquote,td,th').forEach(b=>{if(b.querySelector('p,li'))return;lintBlock(b).forEach(h=>lintHits.push([b,...h]))});
+  /* 表記ゆれ：原稿全体で書き方ごとの数を数え、2通り以上あれば、いちばん多い書き方以外を知らせる */
+  const all=bodyText(ed)+titleEd.textContent,yure=[];
+  YURE.forEach(([k,res])=>{const cnt=res.map(re=>(all.match(re)||[]).length);if(cnt.filter(n=>n>0).length<2)return;
+    const top=cnt.indexOf(Math.max(...cnt)),names=res.map(re=>re.source.replace(/\(\?[=!][^)]*\)/g,''));
+    res.forEach((re,i)=>{if(i!==top&&cnt[i])yure.push([new RegExp(re.source,'g'),'表記ゆれ（'+names.join('／')+'。多いのは「'+names[top]+'」）'])})});
+  const nots=(cat().notation||[]);
+  ed.querySelectorAll('p,li,h1,h2,h3,h4,blockquote,td,th').forEach(b=>{if(b.querySelector('p,li'))return;lintBlock(b,yure,nots).forEach(h=>lintHits.push([b,...h]))});
   $('#lintCap').textContent=lintHits.length?lintHits.length+'か所':'見つかった箇所はありません';
   $('#lints').innerHTML=lintHits.map(([b,i,l,k],n)=>{const t=b.textContent;const s=t.slice(Math.max(0,i-14),i),w=t.slice(i,i+l),a=t.slice(i+l,i+l+14);return '<button class="lint" type="button" data-n="'+n+'"><span class="k">'+k+'</span><span class="s">'+esc(s)+'<mark>'+esc(w)+'</mark>'+esc(a)+'</span></button>'}).join('');
 }
@@ -1536,7 +1609,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「書き出す」']];
+  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','ボードの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「書き出す」']];
   dialog({title:'ヘルプ',cancel:false,body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><p class="small">「その他」の「ログイン…」でログインすると、ほかの端末と同期します。画像は同期せず、この端末の中だけに保存します。</p><p class="small">Writer Version '+VERSION+'</p>'});
 }
 
