@@ -210,14 +210,19 @@ html.touch .lgbox input{font-size:16px}
 .cmc textarea{display:block;width:100%;border:0;background:transparent;font:inherit;font-size:13px;line-height:1.6;color:var(--ink);resize:none;outline:none;padding:0;overflow:hidden}
 
 /* メニュー */
-.menu{position:fixed;z-index:60;min-width:200px;padding:5px;background:var(--paper);border:1px solid var(--edge);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:flex;flex-direction:column}
-.menu .mi{display:flex;align-items:center;justify-content:space-between;gap:20px;height:32px;border:0;border-radius:5px;background:transparent;font-size:14px;padding:0 12px 0 26px;text-align:left;position:relative;white-space:nowrap}
+.menu{position:fixed;z-index:60;width:max-content;min-width:276px;max-width:calc(100vw - 16px);padding:6px 0;background:var(--paper);border:1px solid var(--edge);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);display:flex;flex-direction:column;font-size:14px}
+.menu.sub{min-width:168px}
+.menu .mi{display:flex;align-items:center;height:32px;width:100%;border:0;border-radius:0;background:transparent;font-size:14px;padding:0 14px 0 8px;text-align:left;white-space:nowrap}
 html.touch .menu .mi{height:40px}
+html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .menu .mi:hover:not(:disabled),.menu .mi.open{background:var(--pill)}
-.menu .mi:disabled{opacity:.4;cursor:default}
-.menu .mi .k{font-size:12px;color:var(--muted)}
-.menu .mi.chk::before{content:"✓";position:absolute;left:9px}
-.menu .hr2{height:1px;background:var(--edge);margin:4px 6px}
+.menu .mi:disabled{color:var(--muted);opacity:.6;cursor:default}
+.menu .mck{flex:0 0 24px;text-align:center;font-size:13px}
+.menu .mlb{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis}
+.menu .mhint{margin-left:16px;color:var(--muted);font-size:12px}
+.menu .marr{margin-left:20px;color:var(--muted)}
+.menu .mi.danger{color:var(--accent)}
+.menu .hr2{height:1px;background:var(--edge);margin:6px 0}
 .menu .cap{font-size:12px;color:var(--muted);padding:4px 12px 2px}
 
 /* ダイアログ・お知らせ・小さな入力欄 */
@@ -230,6 +235,7 @@ html.touch .menu .mi{height:40px}
 .dlg input[type=text],.dlg input[type=url],.dlg textarea{width:100%;height:32px;border:1px solid var(--edge);border-radius:5px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;padding:0 8px}
 .dlg textarea{height:120px;padding:6px 8px;resize:vertical;font-size:12px}
 .dlg p{margin:0;font-size:13px;line-height:1.7}
+.dlg p.delq{font-size:14px;line-height:1.6}
 .dlg .small{font-size:12px;color:var(--muted)}
 .dlg table{border-collapse:collapse;font-size:13px;width:100%}
 .dlg td{padding:4px 0;border-bottom:1px solid var(--edge);vertical-align:top}
@@ -356,7 +362,7 @@ html.touch .menu .mi{height:40px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.05';
+const VERSION='1.06';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -422,6 +428,7 @@ let openedId=null;
 const PART=30000;
 const DEVICE=()=>navigator.maxTouchPoints>1?'iPad':'Mac';
 const CFG=window.WRITER_FIREBASE||null;
+let lastSync=0;
 let fbApp=null,auth=null,fdb=null,fuid=null,userEmail='',unsubRemote=null,mode='local',saveErr=null,pushing=false,syncWait=false,checking=false,pushT=null,waitT=null;
 const sentParts=new Map();
 const dref=(...p)=>FB.doc(fdb,'users',fuid,'writer',...p);
@@ -436,7 +443,7 @@ async function pushAll(){
     await doSave();
     if(catsMeta.dirty)await pushCats();
     for(const d of [...S.docs])if(d.dirty&&!d.sample)await pushOne(d);
-    saveErr=null;
+    saveErr=null;lastSync=now();
   }catch(e){saveErr=(e&&e.code)||'error';setTimeout(()=>schedulePush(0),20000)}
   pushing=false;updateSave();
 }
@@ -483,7 +490,7 @@ function onRemote(snap){
   const changes=snap.docChanges().filter(ch=>ch.type!=='removed'&&!ch.doc.metadata.hasPendingWrites);
   remoteQueue=remoteQueue.then(async()=>{
     for(const ch of changes){try{await applyRemote(ch.doc.id,ch.doc.data())}catch(e){saveErr=(e&&e.code)||'error'}}
-    updateSave();
+    lastSync=now();updateSave();
   });
 }
 async function applyCats(R){
@@ -682,7 +689,7 @@ function syncDlg(){
     '<div class="lgbox"><input id="syMail" type="email" inputmode="email" placeholder="メールアドレス" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="メールアドレス">'+
     '<div class="lgrow"><input id="syPass" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password" aria-label="パスワード"><button id="syGo" type="button" class="off" aria-label="ログイン" title="ログイン">'+ARROW+'</button></div></div>'+
     '<div class="lglinks"><button id="syForgot" type="button">パスワードを忘れた</button><button id="sySignup" type="button">新規登録</button></div><div id="syMsg" role="status"></div>';
-  const dl=dialog({title:'同期',cancel:false,body,focus:'#syMail'});
+  const dl=dialog({title:CFG&&window.FB?'ログイン':'同期',cancel:false,body,focus:'#syMail'});
   const q=s=>dl.el.querySelector(s);
   if(q('#syOut'))q('#syOut').onclick=async()=>{await doSave();try{await FB.signOut(auth)}catch(e){}dl.close();toast('ログアウトしました。原稿はこの端末に残っています')};
   if(!q('#syGo'))return;
@@ -1081,12 +1088,19 @@ function dupDoc(){
   const d=JSON.parse(JSON.stringify(o));Object.assign(d,{id:uid(),title:(o.title||'')+'（コピー）',created:now(),remoteAt:0,rparts:0,deleted:false});touch(d);
   S.docs.push(d);openDoc(d.id);toast('原稿を複製しました');
 }
+function delDlg(){
+  const d=doc();if(!d)return;
+  dialog({title:'この原稿を削除',cancel:false,body:'<p class="delq">「'+esc(titleEd.textContent.trim()||'無題')+'」を削除しますか？</p>'+
+    '<div class="dact"><button type="button" id="dlNo">やめる</button><button type="button" class="pri" id="dlYes">削除する</button></div>'});
+  $('#dlNo').onclick=()=>{$('#scrim').hidden=true;$('#scrim').innerHTML=''};
+  $('#dlYes').onclick=()=>{$('#scrim').hidden=true;$('#scrim').innerHTML='';delDoc()};
+}
 function delDoc(){
   commitDoc();const o=doc();if(!o)return;
-  histSave(o,'before');
+  histSave(o,'deleted');
   o.deleted=true;touch(o);textCache.delete(o.id);
   nextDocAfterLoss();save();
-  toast('原稿を削除しました',()=>{o.deleted=false;o.rparts=0;sentParts.delete(o.id);touch(o);if(!S.docs.includes(o))S.docs.push(o);openedId=null;openDoc(o.id);save()});
+  toast('原稿を削除しました');
 }
 function moveDoc(cid){const d=doc();if(!d||d.cat===cid)return;d.cat=cid;S.curCat=cid;touch(d);renderAllSide();save();toast('「'+S.cats.find(c=>c.id===cid).name+'」へ移しました')}
 function switchCat(cid){
@@ -1101,8 +1115,8 @@ $('#catBtn').addEventListener('click',e=>{
   openMenu(e.currentTarget,[
     ...S.cats.map(x=>({t:x.name,chk:x.id===c.id,on:()=>switchCat(x.id)})),
     {sep:1},
-    {t:'カテゴリを追加',on:()=>catNameDlg(null)},
-    {t:'名前を変える',on:()=>catNameDlg(c)},
+    {t:'カテゴリを追加…',on:()=>catNameDlg(null)},
+    {t:'名前を変える…',on:()=>catNameDlg(c)},
     {t:'新しい原稿の書き出し先',sub:[{t:'Google',chk:c.mode!=='n',on:()=>{c.mode='g';touchCats();save()}},{t:'note',chk:c.mode==='n',on:()=>{c.mode='n';touchCats();save()}}]},
     {t:'カテゴリを削除',dis:S.cats.length<2,on:()=>delCat(c)}
   ]);
@@ -1309,12 +1323,12 @@ function closeMenus(){$('#menus').innerHTML='';if(menuBtn){menuBtn.setAttribute(
 function openMenu(anchor,items,level=0,keep){
   if(!level){closeMenus();if(anchor instanceof Element&&anchor.classList.contains('tb')){menuBtn=anchor;anchor.setAttribute('aria-expanded','true')}}
   else{$('#menus').querySelectorAll('.menu').forEach(m=>{if(+m.dataset.l>=level)m.remove()})}
-  const m=document.createElement('div');m.className='menu';m.setAttribute('role','menu');m.dataset.l=level;
+  const m=document.createElement('div');m.className='menu'+(level?' sub':'');m.setAttribute('role','menu');m.dataset.l=level;
   items.forEach(it=>{
     if(it.sep){m.insertAdjacentHTML('beforeend','<div class="hr2"></div>');return}
     if(it.cap){m.insertAdjacentHTML('beforeend','<div class="cap">'+esc(it.cap)+'</div>');return}
-    const b=document.createElement('button');b.type='button';b.className='mi'+(it.chk?' chk':'');b.setAttribute('role','menuitem');b.disabled=!!it.dis;
-    b.innerHTML='<span>'+esc(it.t)+'</span>'+(it.sub?'<span class="k">▸</span>':it.k?'<span class="k">'+esc(it.k)+'</span>':'');
+    const b=document.createElement('button');b.type='button';b.className='mi'+(it.danger?' danger':'');b.setAttribute('role','menuitem');b.disabled=!!it.dis;
+    b.innerHTML='<span class="mck">'+(it.chk?'✓':'')+'</span><span class="mlb">'+esc(it.t)+'</span>'+(it.k?'<span class="mhint">'+esc(it.k)+'</span>':'')+(it.sub?'<span class="marr">▸</span>':'');
     b.addEventListener('mousedown',e=>e.preventDefault());
     if(it.sub){const op=()=>{m.querySelectorAll('.mi.open').forEach(x=>x.classList.remove('open'));b.classList.add('open');openMenu(b,it.sub,level+1)};b.addEventListener('click',op);if(!IS_TOUCH)b.addEventListener('mouseenter',op)}
     else{b.addEventListener('click',()=>{closeMenus();it.on&&it.on()});if(!IS_TOUCH)b.addEventListener('mouseenter',()=>{$('#menus').querySelectorAll('.menu').forEach(x=>{if(+x.dataset.l>level)x.remove()});m.querySelectorAll('.mi.open').forEach(x=>x.classList.remove('open'))})}
@@ -1336,29 +1350,38 @@ $('#bDoc').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   {t:'新しい原稿',on:newDoc},
   {t:'原稿を複製',on:dupDoc},
   {t:'ほかのカテゴリへ移す',dis:S.cats.length<2,sub:S.cats.filter(c=>c.id!==doc()?.cat).map(c=>({t:c.name,on:()=>moveDoc(c.id)}))},
-  {t:'以前の版',on:histDlg},
-  {t:'原稿を削除',on:delDoc},
   {sep:1},
-  {t:'書き出す',sub:[
-    {t:'Googleドキュメント用にコピー',on:exportGoogle},
-    {t:'note用にコピー',k:'Markdown',on:exportNote},
-    {t:'テキストでコピー',on:exportText},
-    {sep:1},
-    {t:'PDFで書き出す',on:pdfDlg}
-  ]}
+  {t:'Googleドキュメント用にコピー',on:exportGoogle},
+  {t:'note用にコピー',k:'Markdown',on:exportNote},
+  {t:'テキストでコピー',on:exportText},
+  {t:'PDFで書き出す…',on:pdfDlg},
+  {sep:1},
+  {t:'以前の版…',on:histDlg},
+  {t:'バックアップを保存',on:saveBackup},
+  {t:'バックアップから読み込む…',on:backupDlg},
+  {sep:1},
+  {t:'この原稿を削除…',danger:true,on:delDlg}
 ]));
 $('#bLook').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>{const p=S.prefs;return [
   {t:'文字の大きさ',sub:[['小','s'],['中','m'],['大','l']].map(([t,v])=>({t,chk:p.fs===v,on:()=>{p.fs=v;applyPrefs();save()}}))},
   {t:'書体',sub:[['ゴシック体','sans'],['明朝体','serif']].map(([t,v])=>({t,chk:p.font===v,on:()=>{p.font=v;applyPrefs();save()}}))},
+  {sep:1},
   {t:'配色',sub:[['自動','auto'],['ライト','light'],['ダーク','dark']].map(([t,v])=>({t,chk:p.theme===v,on:()=>{p.theme=v;applyPrefs();save()}}))}
 ]}));
 $('#bMore').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
-  {t:'同期',on:syncDlg},
-  {t:'バックアップ',on:backupDlg},
-  {t:'ヘルプ',on:helpDlg},
+  ...syncRows(),
   {sep:1},
-  {cap:'Writer Version '+VERSION}
+  {t:'ヘルプ…',on:helpDlg}
 ]));
+/* 「その他」の同期の行（Bunpitu と同じ）：未ログインは「ログイン…」、ログイン中は「今すぐ同期」「ログアウト」 */
+function syncRows(){
+  if(!CFG||!window.FB)return [{t:'同期…',k:'同期なし',on:syncDlg}];
+  if(!fuid)return [{t:'ログイン…',on:syncDlg}];
+  return [{t:'今すぐ同期',k:lastSync?shortDate(lastSync)+' に同期済み':'まだ同期していません',on:syncNow},{t:'ログアウト',k:userEmail||'',on:logout}];
+}
+function shortDate(t){const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')}
+async function syncNow(){if(mode!=='online'){toast(navigator.onLine?'ログインしていません':'オフラインのため同期できません');return}await doSave();await checkLatest();await pushAll();toast(saveErr?'同期に失敗しました（あとでもう一度試します）':'同期しました')}
+async function logout(){await doSave();try{await FB.signOut(auth)}catch(e){}toast('ログアウトしました。原稿はこの端末に残っています')}
 function applyPrefs(){
   const h=document.documentElement,p=S.prefs;
   h.classList.remove('fs-s','fs-l','serif','ap-dark','ap-light');
@@ -1460,20 +1483,18 @@ function exportGoogle(){
 }
 
 /* ---------- バックアップ・ヘルプ ---------- */
+async function saveBackup(){
+  await doSave();const d=new Date(),stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  const docs=live().filter(x=>!x.sample).map(x=>({id:x.id,cat:x.cat,mode:x.mode,title:x.title||'',html:x.html||'',memos:x.memos||[],comments:x.comments||{},created:x.created,updatedAt:x.updatedAt}));
+  const blob=new Blob([JSON.stringify({app:'Writer',version:VERSION,exportedAt:Date.now(),cats:S.cats,docs})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Writer-backup-'+stamp+'.json';document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+}
 function backupDlg(){
-  dialog({title:'バックアップ',cancel:false,
-    body:'<p>原稿・カテゴリ・ボード・コメントをファイルに保存します。画像は含まれません（元の画像は、Googleフォトなどに置いておいてください）。</p>'+
-      '<div class="dact" style="justify-content:flex-start;margin:0 0 0 -12px"><button type="button" class="pri" id="bkSave">バックアップを保存</button></div>'+
-      '<div class="hr"></div><p>バックアップから読み込む：ファイルを選ぶか、コピーしておいたデータ（アーティファクト版のバックアップなど）を貼り付けます。今ある原稿は消えず、ない原稿と中身の違う原稿だけを足します。</p>'+
+  dialog({title:'バックアップから読み込む',cancel:false,
+    body:'<p>「バックアップを保存」で保存したファイルを選ぶか、コピーしておいたデータ（アーティファクト版のバックアップなど）を貼り付けます。今ある原稿は消えず、ない原稿と中身の違う原稿だけを足します。画像は含まれません。</p>'+
       '<textarea id="bkIn" placeholder="ここに貼り付け" aria-label="バックアップのデータ"></textarea>'+
       '<div class="dact" style="justify-content:space-between;margin:0 -8px 0 -12px"><button type="button" id="bkFile">ファイルを選ぶ</button><button type="button" class="pri" id="bkGo">読み込む</button></div>'});
-  $('#bkSave').onclick=async()=>{
-    await doSave();const d=new Date(),stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
-    const docs=live().filter(x=>!x.sample).map(x=>({id:x.id,cat:x.cat,mode:x.mode,title:x.title||'',html:x.html||'',memos:x.memos||[],comments:x.comments||{},created:x.created,updatedAt:x.updatedAt}));
-    const blob=new Blob([JSON.stringify({app:'Writer',version:VERSION,exportedAt:Date.now(),cats:S.cats,docs})],{type:'application/json'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Writer-backup-'+stamp+'.json';document.body.appendChild(a);a.click();
-    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
-  };
   $('#bkFile').onclick=()=>$('#fileBk').click();
   $('#bkGo').onclick=()=>restoreBackup($('#bkIn').value);
 }
@@ -1515,8 +1536,8 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['以前の版','「原稿」メニュー。この端末に自動で残した版に戻せる'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「書き出す」']];
-  dialog({title:'ヘルプ',cancel:false,body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><p class="small">「その他」の「同期」でログインすると、ほかの端末と同期します。画像は同期せず、この端末の中だけに保存します。</p>'});
+  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「書き出す」']];
+  dialog({title:'ヘルプ',cancel:false,body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><p class="small">「その他」の「ログイン…」でログインすると、ほかの端末と同期します。画像は同期せず、この端末の中だけに保存します。</p><p class="small">Writer Version '+VERSION+'</p>'});
 }
 
 /* ---------- 起動 ---------- */
