@@ -201,7 +201,6 @@ html.touch .lgbox input{font-size:16px}
 #cmts{flex:0 0 180px;width:180px;background:var(--bar);border-left:1px solid var(--edge);position:relative;padding:10px 12px}
 #cmts .head{display:flex;justify-content:space-between;align-items:center;height:32px;padding:0 2px}
 #cmts .head b{font-size:14px}#cmts .head span{font-size:12px;color:var(--muted)}
-#cmEmpty{font-size:12px;color:var(--muted);line-height:1.7;padding:8px 2px}
 .cmc{position:absolute;left:12px;right:12px;border:1px solid var(--edge);border-radius:5px;background:var(--paper);padding:6px 8px 8px 10px;font-size:12px;line-height:1.6}
 .cmc.on{border-color:var(--hitline);box-shadow:0 2px 8px rgba(30,38,40,.10)}
 .cmc .h{display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
@@ -338,7 +337,7 @@ html.touch .menu .mi{height:40px}
         <div id="titleEd" contenteditable="true" data-ph="タイトル" spellcheck="false" aria-label="タイトル"></div>
         <div id="ed" contenteditable="true" spellcheck="false" aria-label="本文"></div>
       </article></div>
-      <aside id="cmts" aria-label="コメント"><div class="head"><b>コメント</b><span id="cmHead">0件</span></div><div id="cmEmpty">コメントはありません。本文の文字を選んで、右クリックの「コメントを付ける」で追加します。</div></aside>
+      <aside id="cmts" aria-label="コメント"><div class="head"><b>コメント</b><span id="cmHead">0件</span></div></aside>
     </div>
   </main>
 </div>
@@ -352,7 +351,7 @@ html.touch .menu .mi{height:40px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.01';
+const VERSION='1.02';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1134,10 +1133,9 @@ function bitHTML(it,scope){
 function bsec(scope){
   const c=cat(),d=doc();const items=scope==='r'?c.rules:(d?.memos||[]);
   const title=scope==='r'?esc(c.name)+'の決まりごと':'この原稿のメモ';
-  const sub=scope==='r'?'このカテゴリのすべての原稿に表示':'開いている原稿だけに表示';
-  return '<div class="hrow"><b>'+title+'<small>'+items.length+'件</small></b><button class="add" type="button" data-add="'+scope+'">＋追加</button></div><div class="sub">'+sub+'</div>'+
+  return '<div class="hrow"><b>'+title+'<small>'+items.length+'件</small></b><button class="add" type="button" data-add="'+scope+'">＋追加</button></div>'+
     (bAdding===scope?'<div class="bform"><textarea rows="2" id="bIn" placeholder="メモやURL"></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>':'')+
-    items.map(it=>bitHTML(it,scope)).join('')+(items.length||bAdding===scope?'':'<div class="empty">'+(scope==='r'?'表記のルールや共通の資料のURLなど':'構成案のURLや取材メモなど')+'</div>');
+    items.map(it=>bitHTML(it,scope)).join('');
 }
 function renderBoard(){
   $('#bsRules').innerHTML=bsec('r');$('#bsMemos').innerHTML=bsec('m');
@@ -1219,7 +1217,7 @@ function renderComments(){
     el.addEventListener('mouseenter',()=>hi(id,true));el.addEventListener('mouseleave',()=>{if(document.activeElement!==ta)hi(id,false)});
     el.querySelector('button').addEventListener('click',()=>{pushUndo();ed.querySelectorAll('.cm[data-c="'+id+'"]').forEach(s=>{while(s.firstChild)s.parentNode.insertBefore(s.firstChild,s);s.remove()});delete d.comments[id];changed(true)});
   });
-  $('#cmHead').textContent=seen.size+'件';$('#cmEmpty').hidden=seen.size>0;
+  $('#cmHead').textContent=seen.size+'件';
 }
 function hi(id,on){ed.querySelectorAll('.cm[data-c="'+id+'"]').forEach(s=>s.classList.toggle('on',on));const c=$('#cmts .cmc[data-c="'+id+'"]');if(c)c.classList.toggle('on',on)}
 function focusComment(id){const c=$('#cmts .cmc[data-c="'+id+'"]');if(c&&getComputedStyle($('#cmts')).display!=='none'){c.querySelector('textarea').focus({preventScroll:true})}}
