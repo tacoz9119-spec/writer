@@ -148,7 +148,7 @@ html.touch .lgbox input{font-size:16px}
 
 /* ページ */
 #main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden}
-.row{display:flex;gap:24px;align-items:flex-start;padding:24px 24px 40vh;position:relative}
+.row{display:flex;gap:16px;align-items:flex-start;padding:16px 16px 40vh;position:relative}   /* ページのまわりの灰色の幅は、上下左右とコメント欄とのあいだを16pxにそろえる（Bunpitu と同じ） */
 #page{flex:1 1 auto;background:var(--paper);box-shadow:var(--shadow);padding:48px 64px 64px;font-family:var(--f-text);font-size:var(--fs);line-height:1.9;min-height:70vh;position:relative}
 #titleEd{font-size:1.625em;font-weight:700;line-height:1.5;margin:0 0 24px;outline:none;overflow-wrap:anywhere}
 #ed{outline:none;overflow-wrap:anywhere;caret-color:var(--caret)}
@@ -180,7 +180,7 @@ html.touch .lgbox input{font-size:16px}
 ::selection{background:color-mix(in srgb,var(--caret) 22%,transparent)}
 
 /* コメント欄 */
-#cmts{flex:0 0 298px;width:298px;position:relative;align-self:stretch}
+#cmts{flex:0 0 149px;width:149px;position:relative;align-self:stretch}
 #cmts .head{font-size:12px;color:var(--muted);padding:2px 2px 0}
 .cmc{position:absolute;left:0;right:0;border:1px solid var(--edge);border-radius:5px;background:var(--paper);padding:6px 8px 8px 10px;font-size:12px;line-height:1.6}
 .cmc.on{border-color:var(--hitline);box-shadow:0 2px 8px rgba(30,38,40,.10)}
@@ -244,7 +244,7 @@ html.touch .menu .mi{height:40px}
   .immiss{background:#fff;color:#333;border-color:#999}
   [data-ph]:empty::before{content:none}
 }
-@media (max-width:900px){#side,#cmts{display:none}.row{padding:16px 12px 40vh}#page{flex-basis:100%}.bar{overflow-x:auto}}
+@media (max-width:900px){#side,#cmts{display:none}.row{padding:16px 16px 40vh}#page{flex-basis:100%}.bar{overflow-x:auto}}
 </style>
 </head>
 <body>
@@ -329,7 +329,7 @@ html.touch .menu .mi{height:40px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='0.09';
+const VERSION='0.10';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
