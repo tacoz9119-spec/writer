@@ -19,7 +19,7 @@
    IDEA: Googleドキュメントの代わりになる、横書きの原稿用紙
    PICTURE: 白いページそのもの（左に原稿の一覧、右にコメント）
    COLOUR and TYPE: シリーズ共通の灰色の机・白い紙・赤茶の強調・青のカーソル／UIは14px、本文は16px
-   LAYOUT: 帯55px＋左パネル298px＋ページ（最大680px）＋コメント欄 */
+   LAYOUT: 帯55px＋左パネル277px＋ページ（幅いっぱい）＋右パネル（コメント）200px */
 :root{
   --desk:#E6E9E9;--paper:#FCFCFB;--bar:#F5F6F6;--edge:#CDD2D3;--rule:#8E9597;--rule-soft:#D3D7D8;
   --ink:#1D2224;--muted:#5C6668;--accent:#B23F27;--caret:#2563EB;--pill:#ECEFEF;--pillh:#DDE2E3;
@@ -101,7 +101,7 @@ html.touch .lgbox input{font-size:16px}
 
 .layout{display:flex;height:calc(100% - 55px - env(safe-area-inset-top,0px))}
 /* 左パネル */
-#side{flex:0 0 298px;width:298px;background:var(--bar);border-right:1px solid var(--edge);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+#side{flex:0 0 277px;width:277px;background:var(--bar);border-right:1px solid var(--edge);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .ptabs{display:flex;flex:0 0 auto}
 .pane{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin:0 -12px;padding:0 12px 8px}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px}
@@ -333,7 +333,7 @@ html.touch .menu .mi{height:40px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='0.11';
+const VERSION='0.12';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
