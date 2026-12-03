@@ -148,8 +148,9 @@ html.touch .lgbox input{font-size:16px}
 
 /* ページ */
 #main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden}
-.row{display:flex;gap:16px;align-items:flex-start;padding:16px 16px 40vh;position:relative}   /* ページのまわりの灰色の幅は、上下左右とコメント欄とのあいだを16pxにそろえる（Bunpitu と同じ） */
-#page{flex:1 1 auto;background:var(--paper);box-shadow:var(--shadow);padding:48px 64px 64px;font-family:var(--f-text);font-size:var(--fs);line-height:1.9;min-height:70vh;position:relative}
+.row{display:flex;align-items:stretch;min-height:100%;position:relative}
+.pw{flex:1 1 auto;min-width:0;padding:16px 16px 40vh}   /* ページのまわりの灰色の幅は、上下左右とも16px（Bunpitu と同じ） */
+#page{background:var(--paper);box-shadow:var(--shadow);padding:48px 64px 64px;font-family:var(--f-text);font-size:var(--fs);line-height:1.9;min-height:70vh;position:relative}
 #titleEd{font-size:1.625em;font-weight:700;line-height:1.5;margin:0 0 24px;outline:none;overflow-wrap:anywhere}
 #ed{outline:none;overflow-wrap:anywhere;caret-color:var(--caret)}
 #titleEd{caret-color:var(--caret)}
@@ -180,9 +181,12 @@ html.touch .lgbox input{font-size:16px}
 ::selection{background:color-mix(in srgb,var(--caret) 22%,transparent)}
 
 /* コメント欄 */
-#cmts{flex:0 0 149px;width:149px;position:relative;align-self:stretch}
-#cmts .head{font-size:12px;color:var(--muted);padding:2px 2px 0}
-.cmc{position:absolute;left:0;right:0;border:1px solid var(--edge);border-radius:5px;background:var(--paper);padding:6px 8px 8px 10px;font-size:12px;line-height:1.6}
+/* 右パネル：コメント（幅200px。左パネルと同じ灰色の面） */
+#cmts{flex:0 0 200px;width:200px;background:var(--bar);border-left:1px solid var(--edge);position:relative;padding:10px 12px}
+#cmts .head{display:flex;justify-content:space-between;align-items:center;height:32px;padding:0 2px}
+#cmts .head b{font-size:14px}#cmts .head span{font-size:12px;color:var(--muted)}
+#cmEmpty{font-size:12px;color:var(--muted);line-height:1.7;padding:8px 2px}
+.cmc{position:absolute;left:12px;right:12px;border:1px solid var(--edge);border-radius:5px;background:var(--paper);padding:6px 8px 8px 10px;font-size:12px;line-height:1.6}
 .cmc.on{border-color:var(--hitline);box-shadow:0 2px 8px rgba(30,38,40,.10)}
 .cmc .h{display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
 .cmc .h button{border:0;background:transparent;width:24px;height:24px;border-radius:4px;color:var(--muted);padding:0}
@@ -232,7 +236,7 @@ html.touch .menu .mi{height:40px}
   :root{color-scheme:light}
   html,body{height:auto;overflow:visible;background:#fff!important;color:#000}
   .bar,#side,#cmts,#menus,#toast,#scrim,.pop{display:none!important}
-  .layout{display:block;height:auto}#main{overflow:visible}.row{display:block;padding:0}
+  .layout{display:block;height:auto}#main{overflow:visible}.row{display:block;padding:0;min-height:0}.pw{padding:0}
   #page{box-shadow:none;padding:0;min-height:0;background:#fff;color:#000;font-size:var(--pfs,11pt);font-family:var(--pff,var(--f-text));line-height:1.8}
   #ed .cm{background:none!important;box-shadow:none!important}
   #ed a{color:#000}
@@ -244,7 +248,7 @@ html.touch .menu .mi{height:40px}
   .immiss{background:#fff;color:#333;border-color:#999}
   [data-ph]:empty::before{content:none}
 }
-@media (max-width:900px){#side,#cmts{display:none}.row{padding:16px 16px 40vh}#page{flex-basis:100%}.bar{overflow-x:auto}}
+@media (max-width:900px){#side,#cmts{display:none}.bar{overflow-x:auto}}
 </style>
 </head>
 <body>
@@ -312,11 +316,11 @@ html.touch .menu .mi{height:40px}
   </aside>
   <main id="main">
     <div class="row" id="row">
-      <article id="page">
+      <div class="pw"><article id="page">
         <div id="titleEd" contenteditable="true" data-ph="タイトル" spellcheck="false" aria-label="タイトル"></div>
         <div id="ed" contenteditable="true" spellcheck="false" aria-label="本文"></div>
-      </article>
-      <aside id="cmts" aria-label="コメント"><div class="head" id="cmHead"></div></aside>
+      </article></div>
+      <aside id="cmts" aria-label="コメント"><div class="head"><b>コメント</b><span id="cmHead">0件</span></div><div id="cmEmpty">コメントはありません。本文の文字を選んで、右クリックの「コメントを付ける」で追加します。</div></aside>
     </div>
   </main>
 </div>
@@ -329,7 +333,7 @@ html.touch .menu .mi{height:40px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='0.10';
+const VERSION='0.11';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1176,7 +1180,7 @@ function renderComments(){
   if(!S)return;const d=doc();const box=$('#cmts');box.querySelectorAll('.cmc').forEach(x=>x.remove());
   if(!d)return;d.comments=d.comments||{};
   const spans=[...ed.querySelectorAll('.cm')];const seen=new Set();
-  const base=box.getBoundingClientRect().top;let lastBottom=20;
+  const base=box.getBoundingClientRect().top;let lastBottom=44;
   spans.forEach(sp=>{
     const id=sp.dataset.c;if(seen.has(id))return;seen.add(id);
     if(!d.comments[id])d.comments[id]={t:'',at:now()};
@@ -1193,7 +1197,7 @@ function renderComments(){
     el.addEventListener('mouseenter',()=>hi(id,true));el.addEventListener('mouseleave',()=>{if(document.activeElement!==ta)hi(id,false)});
     el.querySelector('button').addEventListener('click',()=>{pushUndo();ed.querySelectorAll('.cm[data-c="'+id+'"]').forEach(s=>{while(s.firstChild)s.parentNode.insertBefore(s.firstChild,s);s.remove()});delete d.comments[id];changed(true)});
   });
-  $('#cmHead').textContent=seen.size?'コメント '+seen.size+'件':'';
+  $('#cmHead').textContent=seen.size+'件';$('#cmEmpty').hidden=seen.size>0;
 }
 function hi(id,on){ed.querySelectorAll('.cm[data-c="'+id+'"]').forEach(s=>s.classList.toggle('on',on));const c=$('#cmts .cmc[data-c="'+id+'"]');if(c)c.classList.toggle('on',on)}
 function focusComment(id){const c=$('#cmts .cmc[data-c="'+id+'"]');if(c&&getComputedStyle($('#cmts')).display!=='none'){c.querySelector('textarea').focus({preventScroll:true})}}
