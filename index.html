@@ -82,10 +82,10 @@ html.ipadapp .stats .col{display:none}
 html.ipadapp .bar{position:fixed;top:0;left:0;right:0;z-index:20;height:calc(55px + var(--bt));padding-top:var(--bt)}
 html.ipadapp .layout{margin-top:calc(55px + var(--bt));height:calc(100% - 55px - var(--bt))}
 html.ipadapp.syncwait #page{opacity:1}
-/* 集中モード：左右のパネルと帯を隠し、原稿だけを表示する。ページは幅880pxまでにして中央に置く。
+/* 集中モード：左右のパネルと帯を隠し、原稿だけを表示する。ページは幅955px（文字の大きさ「小」で1行55字）までにして中央に置く。
    iPadのホーム画面のアプリでは、上端のぼかしを防ぐため帯を消さず、中身を隠した細い帯として残し、タイトル・今いる見出し・文字数だけを出す（Bunpitu と同じ） */
 html.focus #side,html.focus #cmts{display:none}
-html.focus .pw{max-width:880px;margin:0 auto}
+html.focus .pw{max-width:calc(955px + 32px);margin:0 auto}   /* 32px はページのまわりの余白（左右16pxずつ） */
 html.focus:not(.ipadapp) .bar{display:none}
 html.focus:not(.ipadapp) .layout{height:100%}
 html.ipadapp{--fbh:calc(env(safe-area-inset-top,0px) + 14px + max(0px, 26px - env(safe-area-inset-top,0px)))}
@@ -351,7 +351,7 @@ html.touch .menu .mi{height:40px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.02';
+const VERSION='1.03';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
