@@ -68,6 +68,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 #saveMark[data-st=done] .m-done,#saveMark[data-st=busy] .m-busy,#saveMark[data-st=off] .m-off,#saveMark[data-st=err] .m-err{display:inline}
 #saveMark[data-st=err]{color:var(--accent)}
 html.syncwait #page{opacity:.6}
+/* iPadOS 26 のホーム画面のアプリでは、画面の最上部に固定された無地の帯がないと、上端がぼかされる。
+   帯を画面の最上部に固定し、上に最低22pxの余白を取る（Bunpitu と同じ）。原稿を薄くする表示も、ぼかしのきっかけになるため使わない */
+html.ipadapp{--bt:calc(env(safe-area-inset-top,0px) + max(0px, 22px - env(safe-area-inset-top,0px)))}
+html.ipadapp .bar{position:fixed;top:0;left:0;right:0;z-index:20;height:calc(55px + var(--bt));padding-top:var(--bt)}
+html.ipadapp .layout{margin-top:calc(55px + var(--bt));height:calc(100% - 55px - var(--bt))}
+html.ipadapp.syncwait #page{opacity:1}
 .lgbox{display:flex;flex-direction:column;border:1px solid var(--edge);border-radius:5px;background:var(--paper);overflow:hidden}
 .lgbox:focus-within{border-color:var(--accent)}
 .lgbox input{border:0;outline:none;background:transparent;height:40px;padding:0 12px;font:inherit;font-size:14px;color:var(--ink);width:100%}
@@ -134,7 +140,7 @@ html.touch .lgbox input{font-size:16px}
 
 /* ページ */
 #main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden}
-.row{display:flex;gap:24px;align-items:flex-start;padding:24px 24px 40vh 32px;position:relative}
+.row{display:flex;justify-content:center;gap:24px;align-items:flex-start;padding:24px 24px 40vh 32px;position:relative}
 #page{flex:0 1 680px;background:var(--paper);box-shadow:var(--shadow);padding:48px 64px 64px;font-family:var(--f-text);font-size:var(--fs);line-height:1.9;min-height:70vh;position:relative}
 #titleEd{font-size:1.625em;font-weight:700;line-height:1.5;margin:0 0 24px;outline:none;overflow-wrap:anywhere}
 #ed{outline:none;overflow-wrap:anywhere;caret-color:var(--caret)}
@@ -166,7 +172,7 @@ html.touch .lgbox input{font-size:16px}
 ::selection{background:color-mix(in srgb,var(--caret) 22%,transparent)}
 
 /* コメント欄 */
-#cmts{flex:1 1 200px;min-width:180px;max-width:320px;position:relative;align-self:stretch}
+#cmts{flex:0 1 260px;min-width:180px;position:relative;align-self:stretch}
 #cmts .head{font-size:12px;color:var(--muted);padding:2px 2px 0}
 .cmc{position:absolute;left:0;right:0;border:1px solid var(--edge);border-radius:5px;background:var(--paper);padding:6px 8px 8px 10px;font-size:12px;line-height:1.6}
 .cmc.on{border-color:var(--hitline);box-shadow:0 2px 8px rgba(30,38,40,.10)}
@@ -314,7 +320,7 @@ html.touch .menu .mi{height:40px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='0.06';
+const VERSION='0.07';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -322,6 +328,7 @@ const now=()=>Date.now();
 const md=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+String(d.getDate()).padStart(2,'0')};
 const ed=$('#ed'),titleEd=$('#titleEd'),page=$('#page'),row=$('#row'),mainEl=$('#main');
 const IS_TOUCH=matchMedia('(pointer:coarse)').matches;if(IS_TOUCH)document.documentElement.classList.add('touch');
+try{if(navigator.maxTouchPoints>1&&(matchMedia('(display-mode: standalone)').matches||navigator.standalone))document.documentElement.classList.add('ipadapp')}catch(e){}
 const ICON_COPY='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>';
 const ICON_IMG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 16-5-5-9 8.5"/></svg>';
 
