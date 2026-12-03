@@ -306,7 +306,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <header class="bar" id="bar">
   <div id="topInfo" aria-hidden="true"><span id="tiL"></span><span id="tiC"></span><span id="tiR"></span></div>
   <div role="group" aria-label="書き出し先" style="display:flex">
-    <button class="tab" id="mG" type="button" aria-pressed="false" title="Googleドキュメント向けの原稿">Google</button>
+    <button class="tab" id="mG" type="button" aria-pressed="false" title="Googleドキュメント向けの原稿">G_Doc</button>
     <button class="tab" id="mN" type="button" aria-pressed="false" title="note向けの原稿">note</button>
   </div>
   <span class="sp"></span>
@@ -400,7 +400,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.12';
+const VERSION='1.13';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1156,7 +1156,7 @@ $('#catBtn').addEventListener('click',e=>{
     {sep:1},
     {t:'カテゴリを追加…',on:()=>catNameDlg(null)},
     {t:'名前を変える…',on:()=>catNameDlg(c)},
-    {t:'新しい原稿の書き出し先',sub:[{t:'Google',chk:c.mode!=='n',on:()=>{c.mode='g';touchCats();save()}},{t:'note',chk:c.mode==='n',on:()=>{c.mode='n';touchCats();save()}}]},
+    {t:'新しい原稿の書き出し先',sub:[{t:'G_Doc',chk:c.mode!=='n',on:()=>{c.mode='g';touchCats();save()}},{t:'note',chk:c.mode==='n',on:()=>{c.mode='n';touchCats();save()}}]},
     {t:'カテゴリを削除',dis:S.cats.length<2,on:()=>delCat(c)}
   ]);
 });
