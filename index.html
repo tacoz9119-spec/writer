@@ -159,6 +159,11 @@ html.touch .lgbox input{font-size:16px}
 .bform .hint{font-size:12px;color:var(--muted)}
 .bform input{width:100%;height:30px;border:0;border-bottom:1px solid var(--edge);background:transparent;font:inherit;font-size:14px;color:var(--ink);outline:none;padding:0}
 .bform input+input{margin-top:4px}
+.blist{display:flex;flex-direction:column}
+.bit.fl{align-items:center;min-height:26px;border:0;border-radius:4px;background:transparent;padding:2px 4px}
+.bit.fl:hover{background:var(--pill)}
+.bit.fl:has(.bform){background:transparent;padding:2px 0}
+.bit.fl .c{line-height:1.5}
 .bit.nt .c{white-space:normal}
 .bit.nt .arw{color:var(--muted);margin:0 6px}
 .bit.nt .ng{color:var(--accent)}
@@ -369,7 +374,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.08';
+const VERSION='1.09';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1163,11 +1168,13 @@ function bitHTML(it,scope){
   let c;
   if(u){let host='';try{host=new URL(t.trim()).hostname}catch(e){}c='<a class="u" href="'+esc(t.trim())+'" target="_blank" rel="noopener">'+esc(t.trim())+'</a><span class="h">'+esc(host)+'</span>'}
   else c=esc(t).replace(/https?:\/\/[^\s<]+/g,m=>'<a href="'+m+'" target="_blank" rel="noopener">'+m+'</a>');
+  /* 基本ルールは枠なしの一覧（コピーボタンなし）。メモは枠付きのカード */
+  if(scope==='r')return '<div class="bit fl" draggable="true" data-id="'+it.id+'" data-s="r"><div class="c">'+c+'</div></div>';
   return '<div class="bit" draggable="true" data-id="'+it.id+'" data-s="'+scope+'"><div class="c">'+c+'</div><button class="ib" type="button" data-copy aria-label="コピー" title="コピー">'+ICON_COPY+'</button></div>'
 }
 /* 表記ルール：「使わない語→使う語」。使う語が空なら「この語は使わない」 */
 function notHTML(it){
-  return '<div class="bit nt" data-id="'+it.id+'" data-s="n"><div class="c"><span class="ng">'+esc(it.ng)+'</span>'+(it.ok?'<span class="arw">→</span>'+esc(it.ok):'<span class="arw">は使わない</span>')+'</div></div>'
+  return '<div class="bit fl nt" data-id="'+it.id+'" data-s="n"><div class="c"><span class="ng">'+esc(it.ng)+'</span>'+(it.ok?'<span class="arw">→</span>'+esc(it.ok):'<span class="arw">は使わない</span>')+'</div></div>'
 }
 function notForm(it){
   return '<div class="bform"'+(it?' style="flex:1"':'')+'><input type="text" id="nNg" placeholder="使わない語（例：の際）" value="'+esc(it?it.ng:'')+'" aria-label="使わない語">'+
@@ -1178,13 +1185,13 @@ function bsec(scope){
   if(scope==='n'){
     c.notation=c.notation||[];const items=c.notation;
     return '<div class="hrow"><b>表記ルール<small>'+items.length+'件</small></b><button class="add" type="button" data-add="n">＋追加</button></div>'+
-      (bAdding==='n'?notForm(null):'')+items.map(notHTML).join('');
+      (bAdding==='n'?notForm(null):'')+(items.length?'<div class="blist">'+items.map(notHTML).join('')+'</div>':'');
   }
   const items=scope==='r'?c.rules:(d?.memos||[]);
   const title=scope==='r'?'基本ルール':'この原稿のメモ';
   return '<div class="hrow"><b>'+title+'<small>'+items.length+'件</small></b><button class="add" type="button" data-add="'+scope+'">＋追加</button></div>'+
     (bAdding===scope?'<div class="bform"><textarea rows="2" id="bIn" placeholder="メモやURL"></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>':'')+
-    items.map(it=>bitHTML(it,scope)).join('');
+    (scope==='r'?(items.length?'<div class="blist">'+items.map(it=>bitHTML(it,scope)).join('')+'</div>':''):items.map(it=>bitHTML(it,scope)).join(''));
 }
 function bindNotForm(box,it){
   const ng=box.querySelector('#nNg'),ok=box.querySelector('#nOk');if(!ng)return;
