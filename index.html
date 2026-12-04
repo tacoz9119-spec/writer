@@ -148,7 +148,12 @@ html.touch .lgbox input{font-size:16px}
    上の2つが長くて残りが180pxより狭くなるときは、タブ全体がスクロールする */
 #pBoard .hr,#bsRules,#bsNot{flex:0 0 auto}
 #pBoard .hr{margin:-2px 0 -6px}
-#pBoard .bsec{gap:0}   /* 見出しの行（32px）のすぐ下から一覧を始める */
+#pBoard .bsec{gap:0}
+/* 基本ルール・表記ルールを畳む：見出しの左の▾と見出しの文字のどこを押してもよい */
+.fold{display:flex;align-items:center;gap:4px;margin-left:-4px;padding:0 4px;height:28px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-width:0}
+.fold:hover{background:var(--pill)}
+.fold svg{flex:0 0 14px;width:14px;height:14px;color:var(--muted);transition:transform .15s}
+.fold[aria-expanded="false"] svg{transform:rotate(-90deg)}   /* 見出しの行（32px）のすぐ下から一覧を始める */
 #pBoard .bsec>.bform{margin-bottom:6px}   /* 追加の入力欄と一覧のあいだは6px */
 #bsMemos .mscroll>.bform{margin-bottom:0}   /* タブの中の間隔10pxと合わせて、線の上8px・下4px */
 #bsMemos{flex:1 1 0;min-height:180px}
@@ -421,7 +426,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.22';
+const VERSION='1.23';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1239,19 +1244,27 @@ function editHTML(it,scope){
     '<div class="bops"><button type="button" data-op="up"'+(i<=0?' disabled':'')+'>上へ</button><button type="button" data-op="down"'+(i>=list.length-1?' disabled':'')+'>下へ</button><button type="button" data-op="del">削除</button></div></div>';
 }
 function itemHTML(it,scope){return bEdit&&bEdit.s===scope&&bEdit.id===it.id?editHTML(it,scope):scope==='n'?notHTML(it):bitHTML(it,scope)}
+const CHEV='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
+function folded(sc){return !!(S.prefs.fold&&S.prefs.fold[sc])}
+/* 見出し：基本ルールと表記ルールは畳める */
+function bhead(sc,title,n){
+  const h=sc==='m'?'<b>'+title+'<small>'+n+'件</small></b>'
+    :'<button class="fold" type="button" data-fold="'+sc+'" aria-expanded="'+!folded(sc)+'">'+CHEV+'<b>'+title+'<small>'+n+'件</small></b></button>';
+  return '<div class="hrow">'+h+'<button class="add" type="button" data-add="'+sc+'">＋追加</button></div>';
+}
 function bsec(scope){
   const c=cat(),d=doc();
   if(scope==='n'){
     c.notation=c.notation||[];const items=c.notation;
-    return '<div class="hrow"><b>表記ルール<small>'+items.length+'件</small></b><button class="add" type="button" data-add="n">＋追加</button></div>'+
-      (bAdding==='n'?notForm(null):'')+(items.length?'<div class="blist">'+items.map(it=>itemHTML(it,'n')).join('')+'</div>':'');
+    return bhead('n','表記ルール',items.length)+
+      (bAdding==='n'?notForm(null):'')+(items.length&&!folded('n')?'<div class="blist">'+items.map(it=>itemHTML(it,'n')).join('')+'</div>':'');
   }
   const items=scope==='r'?c.rules:(d?.memos||[]);
   const title=scope==='r'?'基本ルール':'この原稿のメモ';
   const sc=scope==='m';
-  return '<div class="hrow"><b>'+title+'<small>'+items.length+'件</small></b><button class="add" type="button" data-add="'+scope+'">＋追加</button></div>'+(sc?'<div class="mscroll">':'')+
+  return bhead(scope,title,items.length)+(sc?'<div class="mscroll">':'')+
     (bAdding===scope?'<div class="bform"><textarea rows="2" id="bIn" placeholder="メモやURL"></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>':'')+
-    (scope==='r'?(items.length?'<div class="blist">'+items.map(it=>itemHTML(it,scope)).join('')+'</div>':''):items.map(it=>itemHTML(it,scope)).join(''))+(sc?'</div>':'');
+    (scope==='r'?(items.length&&!folded('r')?'<div class="blist">'+items.map(it=>itemHTML(it,scope)).join('')+'</div>':''):items.map(it=>itemHTML(it,scope)).join(''))+(sc?'</div>':'');
 }
 function bindNotForm(box,it){
   const ng=box.querySelector('#nNg'),ok=box.querySelector('#nOk');if(!ng)return;
@@ -1305,7 +1318,8 @@ document.addEventListener('click',e=>{if(bEdit&&!e.target.closest('.bedit'))endE
 function boardList(s){if(s==='r')return cat().rules;if(s==='n'){const c=cat();c.notation=c.notation||[];return c.notation}const d=doc();d.memos=d.memos||[];return d.memos}
 $('#pBoard').addEventListener('click',e=>{
   const op=e.target.closest('[data-op]');if(op){boardOp(op.dataset.op);return}
-  const a=e.target.closest('[data-add]');if(a){bAdding=a.dataset.add;bEdit=null;renderBoard();return}
+  const fd=e.target.closest('[data-fold]');if(fd){const k=fd.dataset.fold;S.prefs.fold=S.prefs.fold||{};S.prefs.fold[k]=!S.prefs.fold[k];if(bAdding===k)bAdding=null;renderBoard();save();return}
+  const a=e.target.closest('[data-add]');if(a){bAdding=a.dataset.add;bEdit=null;if(S.prefs.fold&&S.prefs.fold[bAdding]){S.prefs.fold[bAdding]=false;save()}renderBoard();return}
   const cp=e.target.closest('[data-copy]');if(cp){const b=cp.closest('.bit');const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);copyText(it.t,'コピーしました');return}
   if(e.target.closest('a'))return;
   const b=e.target.closest('.bit');if(!b||getSelection().toString())return;
