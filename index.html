@@ -144,6 +144,12 @@ html.touch .lgbox input{font-size:16px}
 .ol .t{font-size:13px}.ol.l0 .t{font-size:14px;font-weight:600}
 .ol .n{flex:0 0 auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .bsec{display:flex;flex-direction:column;gap:6px}
+/* メモタブ：基本ルール・表記ルール・「この原稿のメモ」の見出しまでは固定し、メモのカードだけをスクロールする。
+   上の2つが長くて残りが180pxより狭くなるときは、タブ全体がスクロールする */
+#pBoard .hr,#bsRules,#bsNot{flex:0 0 auto}
+#bsMemos{flex:1 1 0;min-height:180px}
+.mscroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:0 -12px;padding:0 12px 8px}
+#pBoard:has(.mscroll){padding-bottom:0}
 .bsec .hrow b{font-size:14px}
 .bsec .hrow small{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px}
 .sub{font-size:12px;color:var(--muted);margin:-4px 2px 2px}
@@ -411,7 +417,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.18';
+const VERSION='1.19';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -805,7 +811,7 @@ function openNamePop(f){
   p.style.top=Math.min(r.bottom+8,innerHeight-90)+'px';
   const i=p.querySelector('input');i.focus();i.select();
   const done=ok=>{if(ok){const v=i.value.trim();if(v&&v!==f.dataset.name){pushUndo();f.dataset.name=v;renderFig(f);changed(true)}}p.remove()};
-  i.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Enter'){e.preventDefault();done(true)}if(e.key==='Escape'){e.preventDefault();done(false)}});
+  i.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'){e.preventDefault();done(true)}if(e.key==='Escape'){e.preventDefault();done(false)}});
   i.addEventListener('blur',()=>setTimeout(()=>{if(p.isConnected)done(true)},120));
 }
 function closePops(){document.querySelectorAll('.pop').forEach(p=>p.remove())}
@@ -1238,9 +1244,10 @@ function bsec(scope){
   }
   const items=scope==='r'?c.rules:(d?.memos||[]);
   const title=scope==='r'?'基本ルール':'この原稿のメモ';
-  return '<div class="hrow"><b>'+title+'<small>'+items.length+'件</small></b><button class="add" type="button" data-add="'+scope+'">＋追加</button></div>'+
+  const sc=scope==='m';
+  return '<div class="hrow"><b>'+title+'<small>'+items.length+'件</small></b><button class="add" type="button" data-add="'+scope+'">＋追加</button></div>'+(sc?'<div class="mscroll">':'')+
     (bAdding===scope?'<div class="bform"><textarea rows="2" id="bIn" placeholder="メモやURL"></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>':'')+
-    (scope==='r'?(items.length?'<div class="blist">'+items.map(it=>itemHTML(it,scope)).join('')+'</div>':''):items.map(it=>itemHTML(it,scope)).join(''));
+    (scope==='r'?(items.length?'<div class="blist">'+items.map(it=>itemHTML(it,scope)).join('')+'</div>':''):items.map(it=>itemHTML(it,scope)).join(''))+(sc?'</div>':'');
 }
 function bindNotForm(box,it){
   const ng=box.querySelector('#nNg'),ok=box.querySelector('#nOk');if(!ng)return;
@@ -1253,9 +1260,11 @@ function bindNotForm(box,it){
     if(e.key==='Escape'){e.preventDefault();bAdding=null;renderBoard()}}));
 }
 function renderBoard(){
+  const ms=document.querySelector('#bsMemos .mscroll'),top=ms?ms.scrollTop:0;
   $('#bsRules').innerHTML=bsec('r');$('#bsNot').innerHTML=bsec('n');$('#bsMemos').innerHTML=bsec('m');
+  const ms2=document.querySelector('#bsMemos .mscroll');if(ms2)ms2.scrollTop=bAdding==='m'?0:top;
   if(bAdding==='n')bindNotForm($('#bsNot'),null);
-  const i=$('#bIn');if(i){i.focus();i.addEventListener('keydown',e=>{if(e.isComposing)return;
+  const i=$('#bIn');if(i){i.focus();i.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();const v=i.value.trim();if(v){boardList(bAdding).unshift({id:uid(),t:v});touchBoard(bAdding);save()}bAdding=null;renderBoard()}
     if(e.key==='Escape'){e.preventDefault();bAdding=null;renderBoard()}})}
   bindEdit();
@@ -1631,7 +1640,7 @@ function dialog({title,body,ok,onOk,focus,cancel=true,cls=''}){
   sc.querySelector('.x').onclick=close;const c=sc.querySelector('[data-c]');if(c)c.onclick=close;
   const o=sc.querySelector('[data-ok]');if(o)o.onclick=()=>{if(onOk()!==false)close()};
   sc.onpointerdown=e=>{if(e.target===sc)close()};
-  sc.querySelectorAll('input[type=text],input[type=url]').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&o){e.preventDefault();o.click()}}));
+  sc.querySelectorAll('input[type=text],input[type=url]').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&o){e.preventDefault();o.click()}}));
   sc.onkeydown=e=>{if(e.key==='Escape')close()};
   if(focus)setTimeout(()=>{const f=sc.querySelector(focus);if(f){f.focus();f.select&&f.select()}},20);
   return {close,el:sc};
