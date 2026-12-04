@@ -147,7 +147,10 @@ html.touch .lgbox input{font-size:16px}
 /* メモタブ：基本ルール・表記ルール・「この原稿のメモ」の見出しまでは固定し、メモのカードだけをスクロールする。
    上の2つが長くて残りが180pxより狭くなるときは、タブ全体がスクロールする */
 #pBoard .hr,#bsRules,#bsNot{flex:0 0 auto}
-#pBoard .hr{margin:-2px 0 -6px}   /* タブの中の間隔10pxと合わせて、線の上8px・下4px */
+#pBoard .hr{margin:-2px 0 -6px}
+#pBoard .bsec{gap:0}   /* 見出しの行（32px）のすぐ下から一覧を始める */
+#pBoard .bsec>.bform{margin-bottom:6px}   /* 追加の入力欄と一覧のあいだは6px */
+#bsMemos .mscroll>.bform{margin-bottom:0}   /* タブの中の間隔10pxと合わせて、線の上8px・下4px */
 #bsMemos{flex:1 1 0;min-height:180px}
 .mscroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:0 -12px;padding:0 12px 8px}
 #pBoard:has(.mscroll){padding-bottom:0}
@@ -418,7 +421,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.20';
+const VERSION='1.21';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
