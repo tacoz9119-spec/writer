@@ -263,8 +263,10 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .menu .cap{font-size:12px;color:var(--muted);padding:4px 12px 2px}
 
 /* ダイアログ・お知らせ・小さな入力欄 */
-#scrim{position:fixed;inset:0;background:var(--scrim);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px}
-.dlg{width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:16px 20px 14px;display:flex;flex-direction:column;gap:12px}
+#scrim{position:fixed;inset:0;background:var(--scrim);z-index:70;display:flex;align-items:flex-start;justify-content:center;
+  padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:24px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}   /* ボックスは上寄せ（Hongaki・Bunpitu と同じ） */
+.dlg{width:min(440px,100%);max-height:calc(100vh - 48px - env(safe-area-inset-top,0px));overflow:auto;background:var(--paper);border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:16px 20px 14px;display:flex;flex-direction:column;gap:12px}
 .dlg .top{display:flex;justify-content:space-between;align-items:center}
 .dlg h2{margin:0;font-size:18px;font-weight:400}
 .dlg .x{width:32px;height:32px;border:0;border-radius:4px;background:transparent;font-size:18px;color:var(--muted)}
@@ -409,7 +411,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.16';
+const VERSION='1.17';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
