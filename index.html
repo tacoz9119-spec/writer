@@ -277,6 +277,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .dlg table{border-collapse:collapse;font-size:13px;width:100%}
 .dlg td{padding:4px 0;border-bottom:1px solid var(--edge);vertical-align:top}
 .dlg td:first-child{width:9em;color:var(--muted)}
+.dlg.help{width:min(720px,100%)}   /* ヘルプだけ広くして、説明を1行に収め、縦長にしない */
 .dact{display:flex;justify-content:flex-end;gap:4px;margin:0 -8px -4px 0}
 .dact button{height:32px;border:0;border-radius:4px;background:transparent;font-size:14px;padding:0 12px}
 .dact button:hover{background:var(--pill)}
@@ -408,7 +409,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.15';
+const VERSION='1.16';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -444,7 +445,7 @@ function sampleState(){
     '<h2>見出しを付ける</h2><p>上の帯の「H1」〜「H4」で見出しにします。もう一度押すと本文に戻ります。<span class="cm" data-c="'+cm+'">noteを選ぶと、ボタンが「大見出し」「小見出し」に変わります。</span></p>'+
     '<h3>書式を付ける</h3><ul><li><b>太字</b>は⌘B、リンクは⌘K</li><li>行の頭に「- 」で箇条書き、「1. 」で番号付きリスト</li><li>引用・表・コメントは、帯のアイコンから</li></ul>'+
     '<h2>画像を入れる</h2><p>帯の画像のアイコン、貼り付け、ドラッグで入れられます。画像はこの端末の中だけに保存し、ほかの端末では名前だけが表示されます。</p>'+
-    '<h2>書き出す</h2><p>「原稿」メニューの「書き出す」から、Googleドキュメント用・note用・テキストでコピーできます。PDFもここから作れます。</p>'};
+    '<h2>書き出す</h2><p>「原稿」メニューから、Googleドキュメント用・note用・テキストでコピーできます。PDFもここから作れます。</p>'};
   return {cats:[c1],docs:[d],cur:d.id,curCat:c1.id};
 }
 let saveT=null,localPending=false,editVersion=0;
@@ -1621,9 +1622,9 @@ function applyPrefs(){
 }
 
 /* ---------- ダイアログ・お知らせ ---------- */
-function dialog({title,body,ok,onOk,focus,cancel=true}){
+function dialog({title,body,ok,onOk,focus,cancel=true,cls=''}){
   const sc=$('#scrim');sc.hidden=false;
-  sc.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="top"><h2>'+esc(title)+'</h2><button class="x" type="button" aria-label="閉じる">×</button></div>'+body+(ok?'<div class="dact">'+(cancel?'<button type="button" data-c>キャンセル</button>':'')+'<button type="button" class="pri" data-ok>'+esc(ok)+'</button></div>':'')+'</div>';
+  sc.innerHTML='<div class="dlg'+(cls?' '+cls:'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="top"><h2>'+esc(title)+'</h2><button class="x" type="button" aria-label="閉じる">×</button></div>'+body+(ok?'<div class="dact">'+(cancel?'<button type="button" data-c>キャンセル</button>':'')+'<button type="button" class="pri" data-ok>'+esc(ok)+'</button></div>':'')+'</div>';
   const close=()=>{sc.hidden=true;sc.innerHTML=''};
   sc.querySelector('.x').onclick=close;const c=sc.querySelector('[data-c]');if(c)c.onclick=close;
   const o=sc.querySelector('[data-ok]');if(o)o.onclick=()=>{if(onOk()!==false)close()};
@@ -1765,8 +1766,8 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['検索','左パネルの「検索」タブか⌘F。Enterで次、⇧Enterで前へ。置き換える語を入れて「置き換え」「すべて置き換え」'],['校正の印','校正タブの「本文に表示」で、指摘した箇所に本文で波線を引く。一覧で選んだ箇所は背景も付く'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','参照タブの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「書き出す」']];
-  dialog({title:'ヘルプ',cancel:false,body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><p class="small">「その他」の「ログイン…」でログインすると、ほかの端末と同期します。画像は同期せず、この端末の中だけに保存します。</p><p class="small">Writer Version '+VERSION+'</p>'});
+  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['検索','左パネルの「検索」タブか⌘F。Enterで次、⇧Enterで前へ。置き換える語を入れて「置き換え」「すべて置き換え」'],['校正の印','校正タブの「本文に表示」で、指摘した箇所に本文で波線を引く。一覧で選んだ箇所は背景も付く'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','参照タブの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「Googleドキュメント用にコピー」「note用にコピー」「テキストでコピー」「PDFで書き出す…」']];
+  dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><p class="small">「その他」の「ログイン…」でログインすると、ほかの端末と同期します。画像は同期せず、この端末の中だけに保存します。</p><p class="small">Writer Version '+VERSION+'</p>'});
 }
 
 /* ---------- 起動 ---------- */
