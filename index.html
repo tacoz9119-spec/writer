@@ -158,6 +158,15 @@ html.touch .lgbox input{font-size:16px}
 .bform .hint{font-size:12px;color:var(--muted)}
 .bform input{width:100%;height:30px;border:0;border-bottom:1px solid var(--edge);background:transparent;font:inherit;font-size:14px;color:var(--ink);outline:none;padding:0}
 .bform input+input{margin-top:4px}
+/* 一覧の項目を押して直す（Bunpitu の人物一覧と同じ形） */
+.bit{cursor:pointer}.bit a,.bit .ib{cursor:pointer}
+.bedit{display:flex;flex-direction:column;gap:4px;padding:8px 10px 6px}
+.blist .bedit{margin:2px 0}
+.bedit textarea{border-bottom:1px solid var(--edge);padding-bottom:4px;overflow:hidden}
+.bedit textarea:focus,.bedit input:focus{border-bottom-color:var(--accent)}
+.bops{display:flex;gap:16px}
+.bops button{border:0;background:transparent;padding:2px 0;font:inherit;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.bops button:disabled{opacity:.35;cursor:default}
 .blist{display:flex;flex-direction:column}
 .bit.fl{align-items:center;min-height:26px;border:0;border-radius:4px;background:transparent;padding:2px 4px}
 .bit.fl:hover{background:var(--pill)}
@@ -399,7 +408,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.14';
+const VERSION='1.15';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1206,18 +1215,29 @@ function notForm(it){
   return '<div class="bform"'+(it?' style="flex:1"':'')+'><input type="text" id="nNg" placeholder="使わない語（例：の際）" value="'+esc(it?it.ng:'')+'" aria-label="使わない語">'+
     '<input type="text" id="nOk" placeholder="使う語（例：のとき。なくてもよい）" value="'+esc(it?it.ok:'')+'" aria-label="使う語"><div class="hint">Enterで'+(it?'決定':'追加')+'・Escでやめる</div></div>'
 }
+/* 直している項目：{s:'r'|'n'|'m', id} */
+let bEdit=null;
+function editHTML(it,scope){
+  const list=boardList(scope),i=list.indexOf(it);
+  const f=scope==='n'
+    ?'<input type="text" id="eNg" placeholder="使わない語" value="'+esc(it.ng)+'" aria-label="使わない語"><input type="text" id="eOk" placeholder="使う語（なくてもよい）" value="'+esc(it.ok||'')+'" aria-label="使う語">'
+    :'<textarea id="eT" rows="1" aria-label="内容">'+esc(it.t)+'</textarea>';
+  return '<div class="bform bedit" data-id="'+it.id+'" data-s="'+scope+'">'+f+'<div class="hint">Enterで決定・Escでやめる</div>'+
+    '<div class="bops"><button type="button" data-op="up"'+(i<=0?' disabled':'')+'>上へ</button><button type="button" data-op="down"'+(i>=list.length-1?' disabled':'')+'>下へ</button><button type="button" data-op="del">削除</button></div></div>';
+}
+function itemHTML(it,scope){return bEdit&&bEdit.s===scope&&bEdit.id===it.id?editHTML(it,scope):scope==='n'?notHTML(it):bitHTML(it,scope)}
 function bsec(scope){
   const c=cat(),d=doc();
   if(scope==='n'){
     c.notation=c.notation||[];const items=c.notation;
     return '<div class="hrow"><b>表記ルール<small>'+items.length+'件</small></b><button class="add" type="button" data-add="n">＋追加</button></div>'+
-      (bAdding==='n'?notForm(null):'')+(items.length?'<div class="blist">'+items.map(notHTML).join('')+'</div>':'');
+      (bAdding==='n'?notForm(null):'')+(items.length?'<div class="blist">'+items.map(it=>itemHTML(it,'n')).join('')+'</div>':'');
   }
   const items=scope==='r'?c.rules:(d?.memos||[]);
   const title=scope==='r'?'基本ルール':'この原稿のメモ';
   return '<div class="hrow"><b>'+title+'<small>'+items.length+'件</small></b><button class="add" type="button" data-add="'+scope+'">＋追加</button></div>'+
     (bAdding===scope?'<div class="bform"><textarea rows="2" id="bIn" placeholder="メモやURL"></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>':'')+
-    (scope==='r'?(items.length?'<div class="blist">'+items.map(it=>bitHTML(it,scope)).join('')+'</div>':''):items.map(it=>bitHTML(it,scope)).join(''));
+    (scope==='r'?(items.length?'<div class="blist">'+items.map(it=>itemHTML(it,scope)).join('')+'</div>':''):items.map(it=>itemHTML(it,scope)).join(''));
 }
 function bindNotForm(box,it){
   const ng=box.querySelector('#nNg'),ok=box.querySelector('#nOk');if(!ng)return;
@@ -1235,18 +1255,52 @@ function renderBoard(){
   const i=$('#bIn');if(i){i.focus();i.addEventListener('keydown',e=>{if(e.isComposing)return;
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();const v=i.value.trim();if(v){boardList(bAdding).unshift({id:uid(),t:v});touchBoard(bAdding);save()}bAdding=null;renderBoard()}
     if(e.key==='Escape'){e.preventDefault();bAdding=null;renderBoard()}})}
+  bindEdit();
 }
+function touchS(sc){if(sc==='n'){touchCats();renderLint()}else touchBoard(sc)}
+/* 入力中の内容を項目に移す。空なら変えない */
+function applyEdit(){
+  const f=document.querySelector('.bedit');if(!f||!bEdit)return false;
+  const it=boardList(bEdit.s).find(x=>x.id===bEdit.id);if(!it)return false;
+  if(bEdit.s==='n'){const a=f.querySelector('#eNg').value.trim(),b=f.querySelector('#eOk').value.trim();if(!a||(a===it.ng&&b===(it.ok||'')))return false;it.ng=a;it.ok=b}
+  else{const v=f.querySelector('#eT').value.trim();if(!v||v===it.t)return false;it.t=v}
+  touchS(bEdit.s);save();return true;
+}
+function endEdit(keep){if(!bEdit)return;if(keep)applyEdit();bEdit=null;renderBoard()}
+function fitTA(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+function bindEdit(){
+  const f=document.querySelector('.bedit');if(!f)return;
+  const fs=[...f.querySelectorAll('input,textarea')];
+  const t=f.querySelector('textarea');if(t){fitTA(t);t.addEventListener('input',()=>fitTA(t))}
+  const x=fs[0];x.focus();const n=x.value.length;try{x.setSelectionRange(n,n)}catch(e){}
+  fs.forEach(el=>el.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;
+    if(e.key==='Enter'&&!(el.tagName==='TEXTAREA'&&e.shiftKey)){e.preventDefault();endEdit(true)}
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endEdit(false)}}));
+}
+function boardOp(op){
+  if(!bEdit)return;const sc=bEdit.s,list=boardList(sc),i=list.findIndex(x=>x.id===bEdit.id);if(i<0)return;const it=list[i];
+  if(op==='del'){list.splice(i,1);bEdit=null;touchS(sc);renderBoard();save();
+    toast((sc==='r'?'基本ルール':sc==='n'?'表記ルール':'メモ')+'を削除しました',()=>{list.splice(i,0,it);touchS(sc);renderBoard();save()});return}
+  const j=op==='up'?i-1:i+1;if(j<0||j>=list.length)return;
+  applyEdit();list.splice(i,1);list.splice(j,0,it);touchS(sc);save();renderBoard();
+}
+/* 直している最中に、ほかの場所を押したら決定する */
+document.addEventListener('click',e=>{if(bEdit&&!e.target.closest('.bedit'))endEdit(true)},true);
 function boardList(s){if(s==='r')return cat().rules;if(s==='n'){const c=cat();c.notation=c.notation||[];return c.notation}const d=doc();d.memos=d.memos||[];return d.memos}
 $('#pBoard').addEventListener('click',e=>{
-  const a=e.target.closest('[data-add]');if(a){bAdding=a.dataset.add;renderBoard();return}
-  const cp=e.target.closest('[data-copy]');if(cp){const b=cp.closest('.bit');const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);copyText(it.t,'コピーしました')}
+  const op=e.target.closest('[data-op]');if(op){boardOp(op.dataset.op);return}
+  const a=e.target.closest('[data-add]');if(a){bAdding=a.dataset.add;bEdit=null;renderBoard();return}
+  const cp=e.target.closest('[data-copy]');if(cp){const b=cp.closest('.bit');const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);copyText(it.t,'コピーしました');return}
+  if(e.target.closest('a'))return;
+  const b=e.target.closest('.bit');if(!b||getSelection().toString())return;
+  bAdding=null;bEdit={s:b.dataset.s,id:b.dataset.id};renderBoard();
 });
 $('#pBoard').addEventListener('contextmenu',e=>{
   const b=e.target.closest('.bit');if(!b)return;e.preventDefault();
   const list=boardList(b.dataset.s),it=list.find(x=>x.id===b.dataset.id);
   if(b.dataset.s==='n'){
     openMenu({x:e.clientX,y:e.clientY},[
-      {t:'直す',on:()=>{b.innerHTML=notForm(it);bindNotForm(b,it)}},
+      {t:'直す',on:()=>{bAdding=null;bEdit={s:'n',id:it.id};renderBoard()}},
       {sep:1},
       {t:'削除',on:()=>{const i=list.indexOf(it);list.splice(i,1);touchCats();renderBoard();renderLint();save();toast('表記ルールを削除しました',()=>{list.splice(i,0,it);touchCats();renderBoard();renderLint();save()})}}
     ]);
@@ -1255,17 +1309,12 @@ $('#pBoard').addEventListener('contextmenu',e=>{
   openMenu({x:e.clientX,y:e.clientY},[
     {t:'本文に挿入',on:()=>{restoreRange();pushUndo();document.execCommand('insertText',false,it.t);changed(true)}},
     {t:'コピー',on:()=>copyText(it.t,'コピーしました')},
-    {t:'直す',on:()=>editBit(b,it)},
+    {t:'直す',on:()=>{bAdding=null;bEdit={s:b.dataset.s,id:it.id};renderBoard()}},
     {sep:1},
     {t:'削除',on:()=>{const sc=b.dataset.s,i=list.indexOf(it);list.splice(i,1);touchBoard(sc);renderBoard();save();toast('メモを削除しました',()=>{list.splice(i,0,it);touchBoard(sc);renderBoard();save()})}}
   ]);
 });
 $('#pBoard').addEventListener('dragstart',e=>{const b=e.target.closest('.bit');if(!b||b.dataset.s==='n')return;const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);e.dataTransfer.setData('text/plain',it.t)});
-function editBit(b,it){
-  b.innerHTML='<div class="bform" style="flex:1"><textarea rows="3">'+esc(it.t)+'</textarea><div class="hint">Enterで決定・Escでやめる</div></div>';
-  const i=b.querySelector('textarea');i.focus();
-  i.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();const v=i.value.trim();if(v){it.t=v;touchBoard(b.dataset.s);save()}renderBoard()}if(e.key==='Escape'){e.preventDefault();renderBoard()}});
-}
 
 /* ---------- 校正 ---------- */
 const PAIRS=[['「','」'],['『','』'],['（','）'],['【','】'],['(',')']];
