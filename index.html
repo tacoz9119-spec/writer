@@ -86,7 +86,6 @@ html.ipadapp.syncwait #page{opacity:1}
 /* 集中モード：左右のパネルと帯を隠し、原稿だけを表示する。ページは幅955px（文字の大きさ「小」で1行55字）までにして中央に置く。
    iPadのホーム画面のアプリでは、上端のぼかしを防ぐため帯を消さず、中身を隠した細い帯として残し、タイトル・今いる見出し・文字数だけを出す（Bunpitu と同じ） */
 html.focus #side,html.focus #cmts{display:none}
-html.focus .pw{max-width:calc(955px + 32px);margin:0 auto}   /* 32px はページのまわりの余白（左右16pxずつ） */
 html.focus:not(.ipadapp) .bar{display:none}
 html.focus:not(.ipadapp) .layout{height:100%}
 html.ipadapp{--fbh:calc(env(safe-area-inset-top,0px) + 14px + max(0px, 26px - env(safe-area-inset-top,0px)))}
@@ -195,7 +194,7 @@ html.touch .lgbox input{font-size:16px}
 /* ページ */
 #main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden}
 .row{display:flex;align-items:stretch;min-height:100%;position:relative}
-.pw{flex:1 1 auto;min-width:0;padding:16px 16px 40vh}   /* ページのまわりの灰色の幅は、上下左右とも16px（Bunpitu と同じ） */
+.pw{flex:1 1 auto;min-width:0;max-width:calc(955px + 32px);margin:0 auto;padding:16px 16px 40vh}   /* ページのまわりの灰色の幅は、上下左右とも16px（Bunpitu と同じ）。ページの幅は通常モードでも集中モードと同じ955pxまで（32px はページのまわりの余白）。それより広い画面では、左右の灰色の部分に均等に余りを配る */
 #page{font-feature-settings:normal;background:var(--paper);box-shadow:var(--shadow);padding:48px 64px 64px;font-family:var(--f-text);font-size:var(--fs);line-height:1.9;min-height:70vh;position:relative}
 #titleEd{font-size:1.625em;font-weight:700;line-height:1.5;margin:0 0 24px;outline:none;overflow-wrap:anywhere}
 #ed{outline:none;overflow-wrap:anywhere;caret-color:var(--caret)}
@@ -400,7 +399,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.13';
+const VERSION='1.14';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
