@@ -275,6 +275,8 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .menu .mhint{margin-left:16px;color:var(--muted);font-size:12px}
 .menu .marr{margin-left:20px;color:var(--muted)}
 .menu .mi.danger{color:var(--accent)}
+/* 右クリックのメニュー：Writer・Hongaki・Bunpitu 共通で幅140pxに固定（いちばん長い項目が収まる幅） */
+.menu.ctx,html.touch .menu.ctx{width:140px;min-width:0}
 .menu .hr2{height:1px;background:var(--edge);margin:6px 0}
 .menu .cap{font-size:12px;color:var(--muted);padding:4px 12px 2px}
 .menu .cap.ver{padding:6px 14px 4px 32px}   /* バージョン：項目名の左端（チェックの列 8+24px）にそろえる */
@@ -428,7 +430,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.28';
+const VERSION='1.29';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1509,10 +1511,13 @@ function renderComments(){
     ta.addEventListener('input',()=>{c.t=ta.value;fit();touch(d);save()});
     ta.addEventListener('focus',()=>hi(id,true));ta.addEventListener('blur',()=>hi(id,false));
     el.addEventListener('mouseenter',()=>hi(id,true));el.addEventListener('mouseleave',()=>{if(document.activeElement!==ta)hi(id,false)});
-    el.querySelector('button').addEventListener('click',()=>{pushUndo();ed.querySelectorAll('.cm[data-c="'+id+'"]').forEach(s=>{while(s.firstChild)s.parentNode.insertBefore(s.firstChild,s);s.remove()});delete d.comments[id];changed(true)});
+    el.querySelector('button').addEventListener('click',()=>delComment(id));
+    el.addEventListener('contextmenu',e=>{if(e.target.closest('textarea')&&getSelection().toString())return;e.preventDefault();openMenu({x:e.clientX,y:e.clientY},[{t:'削除',on:()=>delComment(id)}])});
   });
   $('#cmHead').textContent=seen.size+'件';
 }
+/* コメントを削除：本文の印を外す。⌘Zで戻せる */
+function delComment(id){const d=doc();if(!d)return;pushUndo();ed.querySelectorAll('.cm[data-c="'+id+'"]').forEach(s=>{while(s.firstChild)s.parentNode.insertBefore(s.firstChild,s);s.remove()});delete d.comments[id];changed(true)}
 function hi(id,on){ed.querySelectorAll('.cm[data-c="'+id+'"]').forEach(s=>s.classList.toggle('on',on));const c=$('#cmts .cmc[data-c="'+id+'"]');if(c)c.classList.toggle('on',on)}
 function focusComment(id){const c=$('#cmts .cmc[data-c="'+id+'"]');if(c&&getComputedStyle($('#cmts')).display!=='none'){c.querySelector('textarea').focus({preventScroll:true})}}
 function addComment(){
@@ -1543,9 +1548,11 @@ ed.addEventListener('contextmenu',e=>{
     {sep:1}]:[];
   openMenu({x:e.clientX,y:e.clientY},[
     ...tbl,
-    {t:'切り取り',k:'⌘X',dis:!has,on:()=>{restoreRange();pushUndo();document.execCommand('cut');changed(true)}},
-    {t:'コピー',k:'⌘C',dis:!has,on:()=>{restoreRange();document.execCommand('copy')}},
-    {t:'貼り付け',k:'⌘V',on:()=>toast('貼り付けは⌘Vで行ってください')}
+    {t:'カット',dis:!has,on:()=>{restoreRange();pushUndo();document.execCommand('cut');changed(true)}},
+    {t:'コピー',dis:!has,on:()=>{restoreRange();document.execCommand('copy')}},
+    {t:'ペースト',on:()=>toast('ペーストは⌘Vで行ってください')},
+    {sep:1},
+    {t:'コメント',dis:!has,on:addComment}
   ]);
 });
 function tblOp(cell,op){
@@ -1589,7 +1596,7 @@ function closeMenus(){$('#menus').innerHTML='';if(menuBtn){menuBtn.setAttribute(
 function openMenu(anchor,items,level=0,keep){
   if(!level){closeMenus();if(anchor instanceof Element&&anchor.classList.contains('tb')){menuBtn=anchor;anchor.setAttribute('aria-expanded','true')}}
   else{$('#menus').querySelectorAll('.menu').forEach(m=>{if(+m.dataset.l>=level)m.remove()})}
-  const m=document.createElement('div');m.className='menu'+(level?' sub':'');m.setAttribute('role','menu');m.dataset.l=level;
+  const m=document.createElement('div');m.className='menu'+(level?' sub':'')+(anchor instanceof Element?'':' ctx');m.setAttribute('role','menu');m.dataset.l=level;
   items.forEach(it=>{
     if(it.sep){m.insertAdjacentHTML('beforeend','<div class="hr2"></div>');return}
     if(it.cap){m.insertAdjacentHTML('beforeend','<div class="cap'+(it.ver?' ver':'')+'">'+esc(it.cap)+'</div>');return}
