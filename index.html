@@ -260,6 +260,9 @@ html.touch .lgbox input{font-size:16px}
 .cmc .h{display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
 .cmc .h button{border:0;background:transparent;width:24px;height:24px;border-radius:4px;color:var(--muted);padding:0}
 .cmc .h button:hover{background:var(--pill)}
+/* ×は、Macではカードにマウスを乗せたとき（または入力中）だけ出す。iPadでは常に出す */
+.cmc .h button{opacity:0;transition:opacity .12s}
+.cmc:hover .h button,.cmc:focus-within .h button,html.touch .cmc .h button{opacity:1}
 .cmc textarea{display:block;width:100%;border:0;background:transparent;font:inherit;font-size:13px;line-height:1.6;color:var(--ink);resize:none;outline:none;padding:0;overflow:hidden}
 
 /* メニュー */
@@ -430,7 +433,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.29';
+const VERSION='1.30';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);

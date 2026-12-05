@@ -2,7 +2,7 @@
    起動時は端末に保存した版をすぐ使い、裏で新しい版を取りに行く（更新は次回の起動から反映）。
    ファイルを更新したら、下の CACHE の番号を1つ増やすと、確実に入れ替わる。
    同じアドレス（github.io）の別のアプリ（Hongaki・Kousei・Bunpitu・Tebikae）の保存分は消さないよう、消すのはこのアプリの古い保存分だけにする。 */
-const CACHE='writer-v38';
+const CACHE='writer-v39';
 const FILES=['./','index.html','firebase-config.js','firebase.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','favicon-16.png','favicon-32.png','favicon-48.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())); });
 self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&/^writer-v\d+$/.test(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
