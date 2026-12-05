@@ -433,7 +433,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.30';
+const VERSION='1.31';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -871,8 +871,50 @@ function renderHeads(){
 }
 function setHeading(tag){
   restoreRange();const b=curBlock();
+  /* 箇条書き・番号付きリストの行は、リストから外してから見出しにする（引用と同じ扱い）。
+     execCommand に任せると、行頭の印が付いたまま見出しになり、もう一度押しても戻らないため */
+  if(b&&b.closest('li')){headFromList(tag);return}
   const cur=b&&/^H[1-4]$/.test(b.tagName)?b.tagName.toLowerCase():null;
   pushUndo();document.execCommand('formatBlock',false,'<'+(cur===tag?'p':tag)+'>');changed(true);
+}
+/* 選んでいる行（リストの行はその行ごと、ほかは段落・見出し）を集める */
+function selUnits(){
+  const s=getSelection();if(!s.rangeCount)return[];const r=s.getRangeAt(0);
+  const out=[];
+  ed.querySelectorAll('li,p,h1,h2,h3,h4').forEach(el=>{
+    if(!r.intersectsNode(el))return;
+    if(el.tagName==='LI'){if(el.querySelector('li'))return;out.push(el);return}
+    if(el.closest('li')||el.closest('td,th,blockquote'))return;
+    out.push(el);
+  });
+  return out;
+}
+function headOf(u){if(u.tagName==='LI'){const h=u.querySelector(':scope>h1,:scope>h2,:scope>h3,:scope>h4');return h?h.tagName.toLowerCase():null}return /^H[1-4]$/.test(u.tagName)?u.tagName.toLowerCase():null}
+/* リストの1行を、リストの外の段落・見出しにする。前後の行はそれぞれリストのまま残す */
+function liftLi(li,tag){
+  const el=document.createElement(tag),nested=[];
+  [...li.childNodes].forEach(n=>{
+    if(n.nodeType===1&&/^(UL|OL)$/.test(n.tagName))nested.push(n);
+    else if(n.nodeType===1&&/^(H[1-4]|P|DIV)$/.test(n.tagName)){while(n.firstChild)el.appendChild(n.firstChild)}   /* 以前の版でリストの中にできた見出しも外す */
+    else el.appendChild(n);
+  });
+  if(!el.textContent&&!el.querySelector('img,br'))el.appendChild(document.createElement('br'));
+  const list=li.parentElement,rest=list.cloneNode(false);rest.removeAttribute('start');
+  let nx=li.nextSibling;while(nx){const t=nx.nextSibling;rest.appendChild(nx);nx=t}
+  list.after(el);let last=el;nested.forEach(n=>{last.after(n);last=n});
+  if(rest.children.length)last.after(rest);
+  li.remove();if(!list.children.length)list.remove();
+  return el;
+}
+function headFromList(tag){
+  const units=selUnits();if(!units.length)return;
+  pushUndo();const o=getSel();
+  const to=units.every(u=>headOf(u)===tag)?'p':tag;   /* すべて同じ見出しなら、ふつうの段落に戻す */
+  units.forEach(u=>{
+    if(u.tagName==='LI')liftLi(u,to);
+    else if(u.tagName.toLowerCase()!==to){const el=document.createElement(to);while(u.firstChild)el.appendChild(u.firstChild);u.replaceWith(el)}
+  });
+  setSel(o);changed(true);
 }
 function curHeading(){
   const s=getSelection();if(!s.rangeCount)return null;
@@ -923,8 +965,44 @@ $('#bBold').addEventListener('click',()=>exec('bold'));
 $('#bStrike').addEventListener('click',()=>exec('strikeThrough'));
 $('#bHr').addEventListener('click',insertHr);
 function insertHr(){restoreRange();const b=curBlock();pushUndo();if(b&&b.tagName==='P'&&!b.textContent.trim()){const h=document.createElement('hr');b.before(h);const r=document.createRange();r.setStart(b,0);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}else document.execCommand('insertHTML',false,'<hr><p><br></p>');changed(true)}
-$('#bUl').addEventListener('click',()=>exec('insertUnorderedList'));
-$('#bOl').addEventListener('click',()=>exec('insertOrderedList'));
+/* 箇条書き・番号付きリスト：execCommand に任せず、行を直接組み替える。
+   見出しの行は見出しを外してリストの行にする（引用と同じ扱い）。
+   選んだ行がすべて同じ種類のリストなら、リストを外してふつうの段落に戻す */
+function mergeLists(l){
+  const pv=l.previousElementSibling;if(pv&&pv.tagName===l.tagName){while(l.firstChild)pv.appendChild(l.firstChild);l.remove();l=pv}
+  const nx=l.nextElementSibling;if(nx&&nx.tagName===l.tagName){while(nx.firstChild)l.appendChild(nx.firstChild);nx.remove()}
+}
+function toggleList(type){
+  const units=selUnits();if(!units.length)return null;
+  const o=getSel();let out=[];
+  if(units.every(u=>u.tagName==='LI'&&u.parentElement.tagName===type)){out=units.map(u=>liftLi(u,'p'))}
+  else{
+    const ps=units.map(u=>{
+      if(u.tagName==='LI')return liftLi(u,'p');
+      if(u.tagName!=='P'){const p=document.createElement('p');while(u.firstChild)p.appendChild(u.firstChild);u.replaceWith(p);return p}
+      return u;
+    });
+    let list=null;const made=[];
+    ps.forEach(p=>{
+      if(!list||list.nextElementSibling!==p){list=document.createElement(type.toLowerCase());p.before(list);made.push(list)}
+      const li=document.createElement('li');while(p.firstChild)li.appendChild(p.firstChild);if(!li.firstChild)li.appendChild(document.createElement('br'));
+      list.appendChild(li);p.remove();out.push(li);
+    });
+    made.forEach(mergeLists);
+  }
+  setSel(o);
+  /* 空の行は、カーソルをその行の先頭に置く（文字の位置では前の行の終わりに行ってしまうため） */
+  if(out.length===1&&!out[0].textContent){const r=document.createRange();r.setStart(out[0],0);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+  return out;
+}
+function listCmd(cmd){
+  restoreRange();
+  const b=curBlock();
+  if((b&&b.closest('blockquote,td,th'))||!selUnits().length){exec(cmd);return}   /* 引用と表の中は今までどおり */
+  pushUndo();toggleList(cmd==='insertOrderedList'?'OL':'UL');changed(true);
+}
+$('#bUl').addEventListener('click',()=>listCmd('insertUnorderedList'));
+$('#bOl').addEventListener('click',()=>listCmd('insertOrderedList'));
 $('#bLink').addEventListener('click',linkDlg);
 function setFocus(on){document.documentElement.classList.toggle('focus',on);closeMenus();setTimeout(()=>{renderComments();ed.focus({preventScroll:true})},30)}
 $('#bFocus').addEventListener('click',()=>setFocus(true));
@@ -988,7 +1066,7 @@ ed.addEventListener('input',e=>{
       const t=b.textContent.replace(/ |　/g,' ');
       for(const [re,c] of SHORT){if(re.test(t)){
         b.innerHTML='<br>';const r=document.createRange();r.setStart(b,0);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);
-        if(c.startsWith('insert'))document.execCommand(c);else document.execCommand('formatBlock',false,'<'+c+'>');
+        if(c.startsWith('insert'))toggleList(c==='insertOrderedList'?'OL':'UL');else document.execCommand('formatBlock',false,'<'+c+'>');
         break}}
     }
   }
