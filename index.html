@@ -428,7 +428,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.27';
+const VERSION='1.28';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1130,6 +1130,8 @@ function renderCards(){
 }
 function card(d,ti,sn){return '<button class="card'+(d.id===S.cur?' cur':'')+'" type="button" data-id="'+d.id+'"><span class="t"><b>'+esc(ti.trim()||'（タイトルなし）')+'</b><span>'+md(d.updatedAt||d.created)+'</span></span><span class="s">'+(sn||'&nbsp;')+'</span></button>'}
 $('#cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)openDoc(b.dataset.id)});
+$('#cards').addEventListener('contextmenu',e=>{const b=e.target.closest('.card');if(!b)return;e.preventDefault();
+  openMenu({x:e.clientX,y:e.clientY},[{t:'削除…',danger:true,on:()=>delDlg(b.dataset.id)}])});
 $('#q').addEventListener('input',renderCards);
 $('#bAll').addEventListener('click',()=>{showAll=!showAll;renderCards()});
 $('#bNew').addEventListener('click',newDoc);
@@ -1155,18 +1157,21 @@ function dupDoc(){
   const d=JSON.parse(JSON.stringify(o));Object.assign(d,{id:uid(),title:(o.title||'')+'（コピー）',created:now(),remoteAt:0,rparts:0,deleted:false});touch(d);
   S.docs.push(d);openDoc(d.id);toast('原稿を複製しました');
 }
-function delDlg(){
-  const d=doc();if(!d)return;
-  dialog({title:'この原稿を削除',cancel:false,body:'<p class="delq">「'+esc(titleEd.textContent.trim()||'無題')+'」を削除しますか？</p>'+
+/* 削除の確認：id を渡すと、開いていない原稿も削除できる（原稿パネルのカードの右クリックから） */
+function delDlg(id){
+  const d=id?S.docs.find(x=>x.id===id):doc();if(!d)return;
+  const name=(d.id===S.cur?titleEd.textContent:d.title||'').trim()||'無題';
+  dialog({title:'この原稿を削除',cancel:false,body:'<p class="delq">「'+esc(name)+'」を削除しますか？</p>'+
     '<div class="dact"><button type="button" id="dlNo">やめる</button><button type="button" class="pri" id="dlYes">削除する</button></div>'});
   $('#dlNo').onclick=()=>{$('#scrim').hidden=true;$('#scrim').innerHTML=''};
-  $('#dlYes').onclick=()=>{$('#scrim').hidden=true;$('#scrim').innerHTML='';delDoc()};
+  $('#dlYes').onclick=()=>{$('#scrim').hidden=true;$('#scrim').innerHTML='';delDoc(d.id)};
 }
-function delDoc(){
-  commitDoc();const o=doc();if(!o)return;
+function delDoc(id){
+  commitDoc();const o=id?S.docs.find(x=>x.id===id):doc();if(!o)return;
   histSave(o,'deleted');
   o.deleted=true;touch(o);textCache.delete(o.id);
-  nextDocAfterLoss();save();
+  if(o.id===S.cur)nextDocAfterLoss();else renderAllSide();
+  save();
   toast('原稿を削除しました');
 }
 function moveDoc(cid){const d=doc();if(!d||d.cat===cid)return;d.cat=cid;S.curCat=cid;touch(d);renderAllSide();save();toast('「'+S.cats.find(c=>c.id===cid).name+'」へ移しました')}
