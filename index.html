@@ -252,7 +252,8 @@ html.touch .lgbox input{font-size:16px}
 /* コメント欄 */
 /* 右パネル：コメント（幅180px。左パネルと同じ灰色の面） */
 #cmts{flex:0 0 180px;width:180px;background:var(--bar);border-left:1px solid var(--edge);position:relative;padding:10px 12px}
-#cmts .head{display:flex;justify-content:space-between;align-items:center;height:32px;padding:0 2px}
+#cmts .head{display:flex;justify-content:space-between;align-items:center;height:42px;box-sizing:border-box;margin:-10px -12px 0;padding:10px 14px 0;
+  position:sticky;top:0;z-index:3;background:var(--bar)}   /* 見出しの行だけは、本文をスクロールしても上に残す。コメントのカードはこの下にもぐる */
 #cmts .head b{font-size:14px}#cmts .head span{font-size:12px;color:var(--muted)}
 .cmc{position:absolute;left:12px;right:12px;border:1px solid var(--edge);border-radius:5px;background:var(--paper);padding:6px 8px 8px 10px;font-size:12px;line-height:1.6}
 .cmc.on{border-color:var(--hitline);box-shadow:0 2px 8px rgba(30,38,40,.10)}
@@ -426,7 +427,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.23';
+const VERSION='1.24';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
