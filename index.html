@@ -277,6 +277,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .menu .mi.danger{color:var(--accent)}
 .menu .hr2{height:1px;background:var(--edge);margin:6px 0}
 .menu .cap{font-size:12px;color:var(--muted);padding:4px 12px 2px}
+.menu .cap.ver{padding:6px 14px 4px 32px}   /* バージョン：項目名の左端（チェックの列 8+24px）にそろえる */
 
 /* ダイアログ・お知らせ・小さな入力欄 */
 #scrim{position:fixed;inset:0;background:var(--scrim);z-index:70;display:flex;align-items:flex-start;justify-content:center;
@@ -427,7 +428,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.24';
+const VERSION='1.25';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1586,7 +1587,7 @@ function openMenu(anchor,items,level=0,keep){
   const m=document.createElement('div');m.className='menu'+(level?' sub':'');m.setAttribute('role','menu');m.dataset.l=level;
   items.forEach(it=>{
     if(it.sep){m.insertAdjacentHTML('beforeend','<div class="hr2"></div>');return}
-    if(it.cap){m.insertAdjacentHTML('beforeend','<div class="cap">'+esc(it.cap)+'</div>');return}
+    if(it.cap){m.insertAdjacentHTML('beforeend','<div class="cap'+(it.ver?' ver':'')+'">'+esc(it.cap)+'</div>');return}
     const b=document.createElement('button');b.type='button';b.className='mi'+(it.danger?' danger':'');b.setAttribute('role','menuitem');b.disabled=!!it.dis;
     b.innerHTML='<span class="mck">'+(it.chk?'✓':'')+'</span><span class="mlb">'+esc(it.t)+'</span>'+(it.k?'<span class="mhint">'+esc(it.k)+'</span>':'')+(it.sub?'<span class="marr">▸</span>':'');
     b.addEventListener('mousedown',e=>e.preventDefault());
@@ -1631,7 +1632,9 @@ $('#bLook').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>{const p=
 $('#bMore').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   ...syncRows(),
   {sep:1},
-  {t:'ヘルプ…',on:helpDlg}
+  {t:'ヘルプ…',on:helpDlg},
+  {sep:1},
+  {cap:'Writer Version '+VERSION,ver:1}
 ]));
 /* 「その他」の同期の行（Bunpitu と同じ）：未ログインは「ログイン…」、ログイン中は「今すぐ同期」「ログアウト」 */
 function syncRows(){
@@ -1796,8 +1799,8 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['検索','左パネルの「検索」タブか⌘F。Enterで次、⇧Enterで前へ。置き換える語を入れて「置き換え」「すべて置き換え」'],['校正の印','校正タブの「本文に表示」で、指摘した箇所に本文で波線を引く。一覧で選んだ箇所は背景も付く'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','メモタブの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「Googleドキュメント用にコピー」「note用にコピー」「テキストでコピー」「PDFで書き出す…」']];
-  dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table><p class="small">「その他」の「ログイン…」でログインすると、ほかの端末と同期します。画像は同期せず、この端末の中だけに保存します。</p><p class="small">Writer Version '+VERSION+'</p>'});
+  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['検索','左パネルの「検索」タブか⌘F。Enterで次、⇧Enterで前へ。置き換える語を入れて「置き換え」「すべて置き換え」'],['校正の印','校正タブの「本文に表示」で、指摘した箇所に本文で波線を引く。一覧で選んだ箇所は背景も付く'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','メモタブの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「Googleドキュメント用にコピー」「note用にコピー」「テキストでコピー」「PDFで書き出す…」'],['保存','原稿はこの端末の中に保存。ログインすると、ほかの端末と同期する']];
+  dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
 }
 
 /* ---------- 起動 ---------- */
