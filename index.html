@@ -428,7 +428,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.26';
+const VERSION='1.27';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1631,7 +1631,6 @@ $('#bLook').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>{const p=
 ]}));
 $('#bMore').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   ...syncRows(),
-  {sep:1},
   {t:'ヘルプ…',on:helpDlg},
   {sep:1},
   {cap:'Writer Version '+VERSION,ver:1}
