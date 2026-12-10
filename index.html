@@ -163,15 +163,11 @@ html.touch .lgbox input{font-size:16px}
 .bsec .hrow b{font-size:14px}
 .bsec .hrow small{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px}
 .sub{font-size:12px;color:var(--muted);margin:-4px 2px 2px}
-.bit{display:flex;gap:4px;align-items:flex-start;border:0;border-left:2px solid var(--edge);border-radius:0;background:transparent;padding:4px 4px 4px 10px}   /* コメントのカードと同じ形 */
+.bit{display:flex;gap:4px;align-items:flex-start;border:0;border-left:2px solid var(--edge);border-radius:0;background:transparent;padding:4px 6px 4px 10px}   /* コメントのカードと同じ形 */
 .bit .c{flex:1 1 auto;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .bit a{color:var(--link)}
 .bit .h{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bit a.u{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bit .ib{margin-top:-6px;color:var(--muted)}
-/* コピーのアイコンは、Macではカードにカーソルを重ねたとき（または選んだとき）だけ出す。iPadでは常に出す */
-.bit .ib{opacity:0;transition:opacity .12s}
-.bit:hover .ib,.bit:focus-within .ib,html.touch .bit .ib{opacity:1}
 .bform{background:var(--desk);border-radius:5px;padding:7px 10px}
 .bform textarea{width:100%;border:0;background:transparent;font:inherit;font-size:14px;line-height:1.5;color:var(--ink);resize:none;outline:none;padding:0}
 .bform .hint{font-size:12px;color:var(--muted)}
@@ -434,7 +430,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.34';
+const VERSION='1.35';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -443,7 +439,6 @@ const md=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+String(d.getDate())
 const ed=$('#ed'),titleEd=$('#titleEd'),page=$('#page'),row=$('#row'),mainEl=$('#main');
 const IS_TOUCH=matchMedia('(pointer:coarse)').matches;if(IS_TOUCH)document.documentElement.classList.add('touch');
 try{if(navigator.maxTouchPoints>1&&(matchMedia('(display-mode: standalone)').matches||navigator.standalone))document.documentElement.classList.add('ipadapp')}catch(e){}
-const ICON_COPY='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>';
 const ICON_IMG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 16-5-5-9 8.5"/></svg>';
 
 /* ---------- 保存（端末の中：原稿ごとに保存） ---------- */
@@ -1314,7 +1309,7 @@ function bitHTML(it,scope){
   else c=esc(t).replace(/https?:\/\/[^\s<]+/g,m=>'<a href="'+m+'" target="_blank" rel="noopener">'+m+'</a>');
   /* 基本ルールは枠なしの一覧（コピーボタンなし）。メモは枠付きのカード */
   if(scope==='r')return '<div class="bit fl" draggable="true" data-id="'+it.id+'" data-s="r"><div class="c">'+c+'</div></div>';
-  return '<div class="bit" draggable="true" data-id="'+it.id+'" data-s="'+scope+'"><div class="c">'+c+'</div><button class="ib" type="button" data-copy aria-label="コピー" title="コピー">'+ICON_COPY+'</button></div>'
+  return '<div class="bit" draggable="true" data-id="'+it.id+'" data-s="'+scope+'"><div class="c">'+c+'</div></div>'   /* コピーのアイコンは置かない（右クリックのメニューと、押して開く入力欄から） */
 }
 /* 表記ルール：「使わない語→使う語」。使う語が空なら「この語は使わない」 */
 function notHTML(it){
@@ -1411,7 +1406,6 @@ $('#pBoard').addEventListener('click',e=>{
   const op=e.target.closest('[data-op]');if(op){boardOp(op.dataset.op);return}
   const fd=e.target.closest('[data-fold]');if(fd){const k=fd.dataset.fold;S.prefs.fold=S.prefs.fold||{};S.prefs.fold[k]=!S.prefs.fold[k];if(bAdding===k)bAdding=null;renderBoard();save();return}
   const a=e.target.closest('[data-add]');if(a){bAdding=a.dataset.add;bEdit=null;if(S.prefs.fold&&S.prefs.fold[bAdding]){S.prefs.fold[bAdding]=false;save()}renderBoard();return}
-  const cp=e.target.closest('[data-copy]');if(cp){const b=cp.closest('.bit');const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);copyText(it.t,'コピーしました');return}
   if(e.target.closest('a'))return;
   const b=e.target.closest('.bit');if(!b||getSelection().toString())return;
   bAdding=null;bEdit={s:b.dataset.s,id:b.dataset.id};renderBoard();
