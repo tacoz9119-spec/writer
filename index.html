@@ -63,7 +63,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .grow{flex:1 1 auto}
 .stats{display:flex;align-items:center;gap:6px;font-size:11px;line-height:1.25;color:var(--muted)}
 .stats .col{display:flex;flex-direction:column;align-items:flex-end}
-.stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+.stats b{color:var(--ink);font-weight:400;font-variant-numeric:tabular-nums}   /* 変わる数字は太字にしない（Bunpitu と同じ） */
 #saveMark{display:inline-flex;color:var(--muted)}#saveMark svg{width:18px;height:18px}
 #saveMark .m{display:none}
 #saveMark[data-st=done] .m-done,#saveMark[data-st=busy] .m-busy,#saveMark[data-st=off] .m-off,#saveMark[data-st=err] .m-err{display:inline}
@@ -142,7 +142,7 @@ html.touch .lgbox input{font-size:16px}
 .empty{font-size:12px;color:var(--muted);padding:8px 2px;line-height:1.6}
 .ol{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;border:0;border-radius:5px;background:transparent;text-align:left;padding:8px 6px;line-height:1.5}
 .ol:hover{background:var(--pill)}
-.ol .t{font-size:13px}.ol.l0 .t{font-size:14px;font-weight:600}
+.ol .t{font-size:13px}.ol.l0 .t{font-size:14px}   /* 級は字下げと文字の大きさで見分ける。太字にしない */
 .ol .n{flex:0 0 auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .bsec{display:flex;flex-direction:column;gap:6px}
 /* メモタブ：基本ルール・表記ルール・「この原稿のメモ」の見出しまでは固定し、メモのカードだけをスクロールする。
@@ -169,6 +169,9 @@ html.touch .lgbox input{font-size:16px}
 .bit .h{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bit a.u{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bit .ib{margin-top:-6px;color:var(--muted)}
+/* コピーのアイコンは、Macではカードにカーソルを重ねたとき（または選んだとき）だけ出す。iPadでは常に出す */
+.bit .ib{opacity:0;transition:opacity .12s}
+.bit:hover .ib,.bit:focus-within .ib,html.touch .bit .ib{opacity:1}
 .bform{background:var(--desk);border-radius:5px;padding:7px 10px}
 .bform textarea{width:100%;border:0;background:transparent;font:inherit;font-size:14px;line-height:1.5;color:var(--ink);resize:none;outline:none;padding:0}
 .bform .hint{font-size:12px;color:var(--muted)}
@@ -197,13 +200,6 @@ html.touch .lgbox input{font-size:16px}
 /* 校正の指摘を本文に表示（本文のHTMLには何も足さず、画面に重ねて描くだけ） */
 ::highlight(lint){text-decoration:underline wavy var(--accent);text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
 ::highlight(lintsel){background-color:var(--lintsel);text-decoration:underline wavy var(--accent);text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
-.sw{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none;-webkit-user-select:none}
-.sw input{position:absolute;opacity:0;width:0;height:0}
-.sw i{position:relative;flex:0 0 30px;width:30px;height:18px;border-radius:9px;background:var(--rule);transition:background .15s}
-.sw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
-.sw input:checked+i{background:var(--caret)}
-.sw input:checked+i::after{left:14px}
-.sw input:focus-visible+i{outline:2px solid var(--caret);outline-offset:2px}
 #pLint .meta{align-items:center;padding:0 2px 0 6px}
 /* 検索 */
 ::highlight(find){background-color:var(--hit)}
@@ -408,7 +404,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
       <div class="bsec" id="bsMemos"></div>
     </div>
     <div class="pane" id="pLint" hidden>
-      <div class="meta"><span id="lintCap"></span><label class="sw">本文に表示<input type="checkbox" id="lintMark"><i></i></label></div>
+      <div class="meta"><span id="lintCap"></span></div>
       <div id="lints"></div>
     </div>
     <div class="pane" id="pFind" hidden>
@@ -438,7 +434,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <script src="firebase.js"></script>
 <script>
 {
-const VERSION='1.33';
+const VERSION='1.34';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1483,7 +1479,6 @@ let lintSel=-1;
 function renderLint(){
   /* 前に選んでいた指摘は、同じ場所・同じ種類が残っていれば選んだままにする */
   const prev=lintHits[lintSel];lintHits=[];
-  const mk=$('#lintMark');mk.checked=S.prefs.lintMark!==false;mk.closest('.sw').hidden=!HL;
   /* 表記ゆれ：原稿全体で書き方ごとの数を数え、2通り以上あれば、いちばん多い書き方以外を知らせる */
   const all=bodyText(ed)+titleEd.textContent,yure=[];
   YURE.forEach(([k,res])=>{const cnt=res.map(re=>(all.match(re)||[]).length);if(cnt.filter(n=>n>0).length<2)return;
@@ -1500,7 +1495,6 @@ function renderLint(){
 function paintLint(){
   if(!HL)return;
   CSS.highlights.delete('lint');CSS.highlights.delete('lintsel');
-  if(S.prefs.lintMark===false)return;
   const rs=[];let sel=null;
   lintHits.forEach((h,n)=>{const r=rangeIn(h[0],h[1],h[2]);if(!r)return;if(n===lintSel)sel=r;else rs.push(r)});
   if(rs.length)CSS.highlights.set('lint',new Highlight(...rs));
@@ -1509,7 +1503,6 @@ function paintLint(){
 addEventListener('beforeprint',()=>{if(HL){CSS.highlights.delete('lint');CSS.highlights.delete('lintsel')}});
 addEventListener('afterprint',()=>{if(S)paintLint()});
 function rangeIn(block,i,l){const w=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);let t,acc=0,r=document.createRange(),st=false;while(t=w.nextNode()){if(!st&&acc+t.length>i){r.setStart(t,i-acc);st=true}if(st&&acc+t.length>=i+l){r.setEnd(t,i+l-acc);return r}acc+=t.length}return null}
-$('#lintMark').addEventListener('change',e=>{S.prefs.lintMark=e.target.checked;paintLint();save()});
 $('#lints').addEventListener('click',e=>{const b=e.target.closest('.lint');if(!b)return;const h=lintHits[+b.dataset.n];if(!h)return;const r=rangeIn(h[0],h[1],h[2]);if(!r)return;lintSel=+b.dataset.n;document.querySelectorAll('#lints .lint').forEach(x=>x.classList.toggle('on',x===b));paintLint();h[0].scrollIntoView({block:'center',behavior:'smooth'});ed.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(r)});
 
 /* ---------- 検索（開いている原稿の中。題名と本文） ---------- */
@@ -1896,7 +1889,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['検索','左パネルの「検索」タブか⌘F。Enterで次、⇧Enterで前へ。置き換える語を入れて「置き換え」「すべて置き換え」'],['校正の印','校正タブの「本文に表示」で、指摘した箇所に本文で波線を引く。一覧で選んだ箇所は背景も付く'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','メモタブの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「Googleドキュメント用にコピー」「note用にコピー」「テキストでコピー」「PDFで書き出す…」'],['保存','原稿はこの端末の中に保存。ログインすると、ほかの端末と同期する（画像は同期せず、この端末の中だけに保存する）']];
+  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['検索','左パネルの「検索」タブか⌘F。Enterで次、⇧Enterで前へ。置き換える語を入れて「置き換え」「すべて置き換え」'],['校正の印','校正で見つかった箇所に、本文で波線を引く（常に表示）。一覧で選んだ箇所は背景も付く'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','メモタブの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「Googleドキュメント用にコピー」「note用にコピー」「テキストでコピー」「PDFで書き出す…」'],['保存','原稿はこの端末の中に保存。ログインすると、ほかの端末と同期する（画像は同期せず、この端末の中だけに保存する）']];
   dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
 }
 
