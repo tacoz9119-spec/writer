@@ -56,6 +56,7 @@ function snapshot(ids,changes=ids,meta={}){
 }
 window.T={
  ready:()=>idb&&S&&openedId&&authKnown,
+ flush:()=>requireSaved(),
  start:fixtureStart,cloud:()=>cloneF(fixture),calls:()=>cloneF(calls),
  rows:()=>S.docs,
  seed:()=>vaultRestore({id:'item',title:'fixture',cat:S.cats[0].id,mode:'n',html:'<p>alpha <span class="cm" data-c="c1">commented</span></p>',memos:[{id:'m1',t:'memo'}],comments:{c1:{t:'comment'}},created:now()},'item'),
@@ -145,8 +146,8 @@ with sync_playwright() as p:
     page=c.new_page();errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
     page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
-    load();ev('T.start(null)')
-    assert ev('T.status().text')=='最新の版を確認中…'
+    load();ev('T.start(null)');ev('T.flush()')
+    initial_status=ev('T.status()');assert initial_status['text']=='最新の版を確認中…',initial_status
     menu=ev('T.menu()');assert menu[menu.index('画像データを読み込む…')+1]=='ゴミ箱…',menu
     ev("T.cloudSeed('first','first body')");ev("T.cloudSeed('second','second body')");ev("T.cloudCats('remote rules')")
     ev("T.readFail('_cats',true)");ev("T.readFail('first',true)");ev("T.hold('second')")
