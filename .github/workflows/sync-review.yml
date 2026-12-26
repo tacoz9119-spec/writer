@@ -1,0 +1,46 @@
+name: writer isolated save and sync review
+on:
+  push:
+    branches: [main]
+    paths: [index.html, atomic-sync.test.cjs, sync-browser-test.py, .github/workflows/sync-review.yml]
+  pull_request:
+    branches: [main]
+    paths: [index.html, atomic-sync.test.cjs, sync-browser-test.py, .github/workflows/sync-review.yml]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SYNC_COLLECTION: writer
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Pure backup and conditional synchronization tests
+        run: node --test backup-v1.test.cjs atomic-sync.test.cjs image-transfer-v1.test.cjs writer-image-v1.test.cjs
+      - name: Install isolated browser
+        run: |
+          python3 -m venv .testvenv
+          .testvenv/bin/pip install playwright==1.66.1
+          .testvenv/bin/python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: New save and sync browser regression
+        run: .testvenv/bin/python sync-browser-test.py writer
+        env:
+          SYNC_COLLECTION: writer
+          TEST_BROWSER: ${{ matrix.browser }}
+      - name: Existing history and trash regression
+        run: .testvenv/bin/python history-browser-test.py writer
+        env:
+          SYNC_COLLECTION: writer
+          TEST_BROWSER: ${{ matrix.browser }}
+      - name: Existing backup regression
+        run: .testvenv/bin/python backup-browser-test.py writer
+        env:
+          SYNC_COLLECTION: writer
+          TEST_BROWSER: ${{ matrix.browser }}
