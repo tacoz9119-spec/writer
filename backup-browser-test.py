@@ -1,5 +1,5 @@
 """Isolated Playwright smoke test. Only synthetic data. No production Firebase."""
-import hashlib, http.server, io, json, os, re, socketserver, sys, threading, zipfile
+import tempfile, hashlib, http.server, io, json, os, re, socketserver, sys, threading, zipfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
@@ -39,7 +39,7 @@ elif APP=='writer':
     hook="""
 window.__test={ready:()=>idb&&S&&openedId,snapshot:()=>S.docs.filter(d=>!d.sample),cats:()=>S.cats,importFile:restoreBackup,exportFile:saveBackup,image:k=>idbGet('imgs',k),history:()=>BAK.allHistory(histOpen),
   exportImages:saveImageTransfer,importImages:loadImageTransfer,
-  seed:async(color)=>{const d={...blankDoc(S.cats[0].id,'g'),id:'doc-image-fixture',title:'synthetic',html:figHTML('image-fixture','synthetic'),dirty:false,sample:false};S.docs.push(d);await putDoc(d);if(color)await BAK.write(idb,['imgs'],t=>t.objectStore('imgs').add(window.__fixtureBlob,'image-fixture'));openDoc(d.id);},
+  seed:async(color)=>{const d={...blankDoc(S.cats[0].id,'g'),id:'doc-image-fixture',title:'synthetic',html:figHTML('image-fixture','synthetic'),dirty:false,sample:false};S.docs.push(d);try{await putDoc(d)}catch(e){throw Error('fixture document: '+e.message)}if(color){try{await BAK.write(idb,['imgs'],t=>t.objectStore('imgs').add(window.__fixtureBlob,'image-fixture'))}catch(e){throw Error('fixture image: '+e.message)}}openDoc(d.id);},
   seedStyle:async({html,historyHtml})=>{const d={...blankDoc(S.cats[0].id,'g'),id:'doc-style-fixture',title:'Style fixture',html,dirty:false,sample:false};S.docs.push(d);await putDoc(d);await htx('readwrite',st=>st.add({doc:d.id,at:Date.now(),why:'synthetic',title:d.title,html:historyHtml,chars:1,h:'synthetic-history'}));},
   addNew:async f=>{ed.focus();const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);saved=r.cloneRange();await addImage(f);await doSave();const fig=[...ed.querySelectorAll('figure.im')].at(-1);if(!fig)throw Error('No inserted figure');let b=await idbGet('imgs',fig.dataset.img);return {id:fig.dataset.img,size:b.size,type:b.type}}
 };
@@ -50,11 +50,19 @@ window.__test={ready:()=>idb&&curId&&recs.size,snapshot:()=>[...recs.values()].f
 """
 instrumented=src[:pos]+common+hook+src[pos:]
 with sync_playwright() as p:
-    browser=getattr(p,os.environ.get('TEST_BROWSER','chromium')).launch(headless=True)
+    engine=os.environ.get('TEST_BROWSER','chromium')
+    profiles=[]
+    browser=None if engine=='webkit' else getattr(p,engine).launch(headless=True, **({"executable_path":os.environ["TEST_EXECUTABLE"]} if os.environ.get("TEST_EXECUTABLE") else {}))
     def fresh():
-        c=browser.new_context(service_workers='block',accept_downloads=True)
+        # WebKit's ephemeral profiles can abort IDB Blob writes; exercise the
+        # real persistent-storage path in a different temporary profile each time.
+        if engine=='webkit':
+            profile=tempfile.TemporaryDirectory(prefix='isolated-webkit-');profiles.append(profile)
+            c=p.webkit.launch_persistent_context(profile.name,headless=True,service_workers='block',accept_downloads=True)
+        else:
+            c=browser.new_context(service_workers='block',accept_downloads=True)
         # All cross-origin requests AND actual Firebase scripts are blocked.
-        c.route('**/*',lambda route:route.continue_() if route.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',route.request.url) else route.abort())
+        c.route('**/*',lambda route:route.continue_() if (route.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',route.request.url)) or route.request.url.startswith('blob:'+base+'/') or route.request.url.startswith('data:') else route.abort())
         page=c.new_page();errors=[];dialogs=[];control={'cancel':False}
         page.on('pageerror',lambda e:errors.append(str(e)))
         def dialog(d):
@@ -145,10 +153,10 @@ with sync_playwright() as p:
             c,page,errors,dialogs,control=fresh()
             r=page.evaluate('''async()=>{
                 const src=await __fixturePNG("rgba(20,30,40,0.5)",2400,1800);
-                const p=await WriterImageV1.prepare(src);
+                const p=await WriterImageV1.prepare(src).catch(e=>{throw Error("resize large: "+e.message)});
                 const small=await __fixturePNG("red",100,50);
-                const q=await WriterImageV1.prepare(small);
-                let b=await __test.addNew(new File([src],"test.png",{type:"image/png"}));
+                const q=await WriterImageV1.prepare(small).catch(e=>{throw Error("resize small: "+e.message)});
+                let b=await __test.addNew(new File([await src.arrayBuffer()],"test.png",{type:"image/png"}));
                 return {dims:[p.width,p.height],format:p.blob.type,small:[q.width,q.height,q.blob.size,small.size],inserted:b}
             }''')
             assert r['dims']==[1280,960] and r['format']=='image/png' and r['small']==[100,50,r['small'][3],r['small'][3]],r
@@ -196,5 +204,6 @@ with sync_playwright() as p:
         assert not errors,errors
         c.close()
         print('Writer PASS: styled original document and history exported losslessly, safe formatting restored, unsafe CSS removed with notice, event handler rejected, repeated import deduplicated',flush=True)
-    browser.close()
+    if browser:browser.close()
+    for profile in profiles:profile.cleanup()
 server.shutdown()
