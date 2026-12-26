@@ -927,7 +927,7 @@ function make(o){
   }
  }
  async function showTrash(unknown=false){
-  const ts=await trash(),all=await rows(),d=dialog('ゴミ箱');d.append(el('p','この端末のゴミ箱です。削除から30日間保護します。完全削除時には、参照先がなくなる固定版と通常履歴も削除対象になります。'));
+  const ts=await trash(),all=await rows(),d=dialog('ゴミ箱');d.append(el('p','この端末に保存。保管期間は原則30日間。'));
   if(!clockOK()){d.append(el('p','端末時刻に不確実な変化があるため、期限による自動整理を停止しています。'),button('端末の時刻を確認する',async()=>{if(confirm('端末時刻：'+new Date().toLocaleString()+'\n正しい時刻であることを確認しますか？')){clockStart=Date.now();mono=performance.now();writeClock(false);await showTrash()}}))}
   if(!ts.length)d.append(el('p','ゴミ箱は空です。'));
   for(const t of ts){let rem=Math.max(0,Math.ceil((expired(t)-Date.now())/DAY)),group=section(d,o.label(t.body)||'無題',new Date(t.deletedAt).toLocaleString('ja-JP')+'・残り'+rem+'日'+(o.active(t.doc)?'（現行の文書もあります）':'')+(o.pending(t.doc)?'（同期待ち）':''));
@@ -1060,7 +1060,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.0';
+const VERSION='1.41.1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1595,12 +1595,12 @@ const authMsg=e=>AUTH_MSG[e&&e.code]||('ログインできませんでした（'
 const ARROW='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function syncDlg(){
   let body;
-  if(!CFG||!window.FB)body='<p>同期の設定（firebase-config.js）が読み込めないため、原稿はこの端末にだけ保存されます。</p>';
-  else if(fuid)body='<p>ログインすると、ほかの端末と同期します。</p><p class="small">ログイン中：'+esc(userEmail)+'</p><div class="dact" style="justify-content:flex-start;margin:0 0 0 -12px"><button type="button" id="syOut">ログアウト</button></div>';
-  else body='<p>ログインすると、ほかの端末と同期します。</p>'+
+  if(!CFG||!window.FB)body='<p>同期を利用できないため、この端末にのみ保存されます。</p>';
+  else if(fuid)body='<p class="small">ログイン中：'+esc(userEmail)+'</p><div class="dact" style="justify-content:flex-start;margin:0 0 0 -12px"><button type="button" id="syOut">ログアウト</button></div>';
+  else body=''+
     '<div class="lgbox"><input id="syMail" type="email" inputmode="email" placeholder="メールアドレス" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="メールアドレス">'+
-    '<div class="lgrow"><input id="syPass" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password" aria-label="パスワード"><button id="syGo" type="button" class="off" aria-label="ログイン" title="ログイン">'+ARROW+'</button></div></div>'+
-    '<div class="lglinks"><button id="syForgot" type="button">パスワードを忘れた</button><button id="sySignup" type="button">新規登録</button></div><div id="syMsg" role="status"></div>';
+    '<div class="lgrow"><input id="syPass" type="password" placeholder="パスワード" autocomplete="current-password" aria-label="パスワード"><button id="syGo" type="button" class="off" aria-label="ログイン" title="ログイン">'+ARROW+'</button></div></div>'+
+    '<div class="lglinks"><button id="syForgot" type="button">パスワードを忘れた場合</button><button id="sySignup" type="button">新規登録</button></div><div id="syMsg" role="status"></div>';
   const dl=dialog({title:CFG&&window.FB?'ログイン':'同期',cancel:false,body,focus:'#syMail'});
   const q=s=>dl.el.querySelector(s);
   if(q('#syOut'))q('#syOut').onclick=async()=>{await logout();dl.close()};
@@ -2113,7 +2113,7 @@ function delDlg(id){
   const d=id?S.docs.find(x=>x.id===id):doc();if(!d)return;
   const name=(d.id===S.cur?titleEd.textContent:d.title||'').trim()||'無題';
   dialog({title:'この原稿を削除',cancel:false,body:'<p class="delq">「'+esc(name)+'」を削除しますか？</p>'+
-    '<div class="dact"><button type="button" id="dlNo">やめる</button><button type="button" class="pri" id="dlYes">削除する</button></div>'});
+    '<div class="dact"><button type="button" id="dlNo">キャンセル</button><button type="button" class="pri" id="dlYes">削除する</button></div>'});
   $('#dlNo').onclick=()=>{$('#scrim').hidden=true;$('#scrim').innerHTML=''};
   $('#dlYes').onclick=()=>{$('#scrim').hidden=true;$('#scrim').innerHTML='';delDoc(d.id)};
 }
@@ -2592,13 +2592,13 @@ $('#bLook').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>{const p=
   {t:'文字の大きさ',sub:[['小','s'],['中','m'],['大','l']].map(([t,v])=>({t,chk:p.fs===v,on:()=>{p.fs=v;applyPrefs();save()}}))},
   {t:'書体',sub:[['ゴシック体','sans'],['明朝体','serif']].map(([t,v])=>({t,chk:p.font===v,on:()=>{p.font=v;applyPrefs();save()}}))},
   {sep:1},
-  {t:'配色',sub:[['自動','auto'],['ライト','light'],['ダーク','dark']].map(([t,v])=>({t,chk:p.theme===v,on:()=>{p.theme=v;applyPrefs();save()}}))}
+  {t:'配色',sub:[['端末に合わせる','auto'],['ライト','light'],['ダーク','dark']].map(([t,v])=>({t,chk:p.theme===v,on:()=>{p.theme=v;applyPrefs();save()}}))}
 ]}));
 $('#bMore').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   ...syncRows(),
   {t:'ヘルプ…',on:helpDlg},
   {sep:1},
-  {cap:'Writer Version '+VERSION,ver:1}
+  {cap:'Version '+VERSION,ver:1}
 ]));
 /* 「その他」の同期の行（Bunpitu と同じ）：未ログインは「ログイン…」、ログイン中は「今すぐ同期」「ログアウト」 */
 function syncRows(){
@@ -2617,7 +2617,7 @@ function paintSyncDetails(status){
 }
 function openSyncDetails(){
  if(ownerLocked()||!currentSyncIdentity())return;
- const d=dialog({title:'同期の詳細',cancel:false,body:'<dl class="sync-details-list" id="sync-details-list"><dt>今の状態</dt><dd id="sync-details-status" role="status"></dd><dt>最終同期確認（この端末）</dt><dd id="sync-last"></dd><dt>送信未確認</dt><dd id="sync-pending"></dd><dt>受信エラー</dt><dd id="sync-receive"></dd></dl><p class="small">原稿・カテゴリ・表記ルール・画像の参照情報が同期されます。画像ファイル・履歴・ゴミ箱はこの端末のみです。</p><div class="dact"><button class="pri" id="sync-detail-now" type="button">今すぐ同期</button></div>'});
+ const d=dialog({title:'同期の詳細',cancel:false,body:'<dl class="sync-details-list" id="sync-details-list"><dt>今の状態</dt><dd id="sync-details-status" role="status"></dd><dt>最終同期確認（この端末）</dt><dd id="sync-last"></dd><dt>送信未確認</dt><dd id="sync-pending"></dd><dt>受信エラー</dt><dd id="sync-receive"></dd></dl><p class="small">同期対象：原稿・カテゴリ・表記ルール・画像の参照情報<br>端末のみ：画像ファイル・履歴・ゴミ箱</p><div class="dact"><button class="pri" id="sync-detail-now" type="button">今すぐ同期</button></div>'});
  d.el.querySelector('#sync-detail-now').onclick=syncNow;updateSave();
 }
 async function syncNow(){
@@ -2855,7 +2855,7 @@ async function saveBackup(){
 }
 function backupDlg(){
   dialog({title:'バックアップから読み込む',cancel:false,
-    body:'<p>ZIPまたは旧JSONを選択するか、旧JSONのデータを貼り付けます。現在の原稿は削除・上書きしません。画像はZIPに収録されている分のみ復元されます。</p>'+
+    body:'<p>ZIP・旧JSONに対応。既存の原稿は上書き・削除しません。画像はZIP収録分のみ復元します。</p>'+
       '<textarea id="bkIn" placeholder="旧JSONを貼り付け" aria-label="バックアップのデータ"></textarea>'+
       '<div class="dact" style="justify-content:space-between;margin:0 -8px 0 -12px"><button type="button" id="bkFile">ファイルを選ぶ</button><button type="button" class="pri" id="bkGo">読み込む</button></div>'});
   $('#bkFile').onclick=()=>$('#fileBk').click();
