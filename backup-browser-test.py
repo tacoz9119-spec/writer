@@ -1,5 +1,5 @@
 """Isolated Playwright smoke test. Only synthetic data. No production Firebase."""
-import hashlib, http.server, io, json, os, re, socketserver, sys, threading, zipfile
+import tempfile, hashlib, http.server, io, json, os, re, socketserver, sys, threading, zipfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
@@ -50,9 +50,17 @@ window.__test={ready:()=>idb&&curId&&recs.size,snapshot:()=>[...recs.values()].f
 """
 instrumented=src[:pos]+common+hook+src[pos:]
 with sync_playwright() as p:
-    browser=getattr(p,os.environ.get('TEST_BROWSER','chromium')).launch(headless=True, **({"executable_path":os.environ["TEST_EXECUTABLE"]} if os.environ.get("TEST_EXECUTABLE") else {}))
+    engine=os.environ.get('TEST_BROWSER','chromium')
+    profiles=[]
+    browser=None if engine=='webkit' else getattr(p,engine).launch(headless=True, **({"executable_path":os.environ["TEST_EXECUTABLE"]} if os.environ.get("TEST_EXECUTABLE") else {}))
     def fresh():
-        c=browser.new_context(service_workers='block',accept_downloads=True)
+        # WebKit's ephemeral profiles can abort IDB Blob writes; exercise the
+        # real persistent-storage path in a different temporary profile each time.
+        if engine=='webkit':
+            profile=tempfile.TemporaryDirectory(prefix='isolated-webkit-');profiles.append(profile)
+            c=p.webkit.launch_persistent_context(profile.name,headless=True,service_workers='block',accept_downloads=True)
+        else:
+            c=browser.new_context(service_workers='block',accept_downloads=True)
         # All cross-origin requests AND actual Firebase scripts are blocked.
         c.route('**/*',lambda route:route.continue_() if route.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',route.request.url) else route.abort())
         page=c.new_page();errors=[];dialogs=[];control={'cancel':False}
@@ -196,5 +204,6 @@ with sync_playwright() as p:
         assert not errors,errors
         c.close()
         print('Writer PASS: styled original document and history exported losslessly, safe formatting restored, unsafe CSS removed with notice, event handler rejected, repeated import deduplicated',flush=True)
-    browser.close()
+    if browser:browser.close()
+    for profile in profiles:profile.cleanup()
 server.shutdown()
