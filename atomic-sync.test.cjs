@@ -1,0 +1,57 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{webcrypto}=require('node:crypto');
+const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
+const i=html.indexOf('g.BackupV1='),a=html.lastIndexOf('(function(g){',i),b=html.indexOf('})(globalThis);',i);
+const m=html.indexOf('g.AtomicSyncV1='),ma=html.lastIndexOf('(function(g){',m),mb=html.indexOf('})(globalThis);',m);
+const src=html.slice(a,b+'})(globalThis);'.length)+'\n'+html.slice(ma,mb+'})(globalThis);'.length);
+const coll=process.env.SYNC_COLLECTION||'docs';
+function fixture(){
+ let seq=0,active=true,cloud=new Map(),calls=[],race=null,lost=false;
+ const name='projects/fixture/databases/(default)/documents/users/fixture/'+coll+'/item',stamp=()=>new Date(1800000000000+(++seq)*1000).toISOString();
+ const wire=(name,fields)=>({name,fields,updateTime:stamp()});
+ const sv=s=>({stringValue:s});
+ const response=(x,status=200)=>new Response(JSON.stringify(x),{status});
+ const fetch=async(url,opt)=>{
+  const u=new URL(url),resource=decodeURIComponent(u.pathname.slice('/v1/'.length));calls.push({url,method:opt.method,body:opt.body&&JSON.parse(opt.body)});
+  assert.equal(opt.headers.Authorization,'Bearer mock');
+  if(opt.method==='GET'){
+   if(resource.endsWith('/parts')||resource.endsWith('/eps'))return response({documents:[...cloud.values()].filter(x=>x.name.startsWith(resource+'/'))});
+   return cloud.has(resource)?response(cloud.get(resource)):response({},404);
+  }
+  assert.equal(opt.method,'POST');assert.equal(resource,'projects/fixture/databases/(default)/documents:commit');
+  if(race){race();race=null}
+  const w=JSON.parse(opt.body).writes;
+  for(const x of w){const id=x.update?.name||x.delete,p=x.currentDocument,actual=cloud.get(id);assert.ok(id.startsWith(name));assert.ok(p);if(p.exists===false?!!actual:actual?.updateTime!==p.updateTime)return response({error:{status:'FAILED_PRECONDITION'}},400)}
+  for(const x of w){if(x.delete)cloud.delete(x.delete);else cloud.set(x.update.name,wire(x.update.name,x.update.fields))}
+  if(lost){lost=false;throw Error('response lost')}
+  return response({});
+ };
+ const ctx=vm.createContext({TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,crypto:webcrypto,URL,Response,AbortController,setTimeout,clearTimeout,fetch});
+ vm.runInContext(src,ctx);const AS=ctx.AtomicSyncV1,s={project:'fixture',collection:coll,user:{uid:'fixture',getIdToken:async()=>'mock'},valid:()=>active};
+ const seed=(content='old')=>{cloud.set(name,wire(name,{title:sv('fixture'),parts:{integerValue:'1'},updatedAt:{integerValue:'1'}}));cloud.set(name+'/parts/0',wire(name+'/parts/0',{text:sv(content)}))};
+ return {AS,s,cloud,calls,name,seed,race:cb=>race=cb,lost:()=>lost=true,logout:()=>active=false}
+}
+test('new, changed, shortened and unchanged split data use one conditional commit',async()=>{
+ const f=fixture(),{AS,s,calls}=f;let t=await AS.target({parts:2,updatedAt:1},AS.parts('abcdef',3));
+ assert.equal(await AS.read(s,'item','parts'),null);assert.equal(await AS.commit(s,'item','parts',null,t),true);
+ let r=await AS.read(s,'item','parts');assert.equal(r.fp,t.fp);assert.equal(AS.readParts(r),'abcdef');
+ t=await AS.target({parts:2,updatedAt:2},AS.parts('abcxyz',3));assert.ok(await AS.commit(s,'item','parts',r,t));
+ let w=calls.filter(x=>x.method==='POST').at(-1).body.writes;assert.equal(w.length,2);assert.ok(w[0].update.name.endsWith('/parts/1'));
+ r=await AS.read(s,'item','parts');t=await AS.target({parts:1,updatedAt:3},AS.parts('abc',3));assert.ok(await AS.commit(s,'item','parts',r,t));w=calls.filter(x=>x.method==='POST').at(-1).body.writes;assert.equal(w.length,2);assert.ok(w[0].delete.endsWith('/parts/1'));assert.equal(AS.readParts(await AS.read(s,'item','parts')),'abc');
+});
+test('a concurrent parent update rejects the whole commit, no child is modified',async()=>{
+ const f=fixture(),{AS,s,cloud,name}=f;f.seed();const r=await AS.read(s,'item','parts'),t=await AS.target({parts:1,updatedAt:2},AS.parts('new',10));
+ f.race(()=>{const old=cloud.get(name);cloud.set(name,{...old,updateTime:'other'})});assert.equal(await AS.commit(s,'item','parts',r,t),false);assert.equal(cloud.get(name+'/parts/0').fields.text.stringValue,'old');
+});
+test('lost response is reconciled by operation ID and exact fingerprint; same revision is not enough',async()=>{
+ const f=fixture(),{AS,s}=f;f.seed();const before=await AS.read(s,'item','parts'),t=await AS.target({parts:1,updatedAt:1},AS.parts('new',10));
+ f.lost();await assert.rejects(AS.commit(s,'item','parts',before,t),/response lost/);const r=await AS.read(s,'item','parts');
+ assert.ok(AS.confirmed(r,{syncPending:{op:t.parent.syncOp,fp:t.fp}}));assert.equal(AS.baseMatches(r,{remoteAt:1,syncFP:before.fp}),false);assert.equal(AS.baseMatches(r,{remoteAt:1}),false);
+});
+test('invalid/incomplete child data cannot be used as a successful version',async()=>{
+ const f=fixture(),{AS,s,cloud,name}=f;const t=await AS.target({parts:1,updatedAt:1},AS.parts('first',8));await AS.commit(s,'item','parts',null,t);
+ cloud.delete(name+'/parts/0');await assert.rejects(AS.read(s,'item','parts'),/一致/);
+});
+test('a session change before commit prevents all writes',async()=>{
+ const f=fixture(),{AS,s,calls}=f;f.seed();const before=await AS.read(s,'item','parts'),t=await AS.target({parts:1,updatedAt:2},AS.parts('after',10));f.logout();await assert.rejects(AS.commit(s,'item','parts',before,t),/アカウント/);assert.equal(calls.filter(x=>x.method==='POST').length,0);
+});
