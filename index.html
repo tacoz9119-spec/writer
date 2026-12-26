@@ -427,6 +427,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <div id="menus"></div>
 <div id="syncOwnerLock" hidden style="position:fixed;inset:0;z-index:5000;padding:32px;background:Canvas;color:CanvasText"><p id="syncOwnerMessage" role="status">読み込み中…</p><button type="button" id="syncOwnerLogin" hidden>ログイン・設定</button></div><style>body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style),body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style) *{visibility:hidden!important;pointer-events:none!important}#syncOwnerLock[hidden],#syncOwnerLogin[hidden]{display:none!important}body.sync-owner-locked #scrim{z-index:5001}</style>
 <div id="scrim" hidden></div>
+<div id="rescueNotice" hidden><span role="alert">端末に保存できません。アプリを閉じる前に退避してください。</span><button id="rescueNow" type="button">緊急退避</button></div>
 <div id="toast" hidden role="status"></div>
 <script src="firebase-config.js"></script>
 <script src="firebase.js"></script>
@@ -1053,10 +1054,12 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 .history-v2-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto}
 .history-v2-toast{position:fixed;z-index:10001;bottom:18px;left:50%;transform:translateX(-50%);background:Canvas;color:CanvasText;border:1px solid #8888;border-radius:12px;display:flex;align-items:center;gap:10px;padding:10px;box-shadow:0 5px 25px #0003}
 
+#rescueNotice{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:max(12px,env(safe-area-inset-left,0px));z-index:45;max-width:calc(100% - 24px);box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;color:var(--accent);background:var(--paper);font-size:13px}
+#rescueNotice button{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--accent);border-radius:6px;padding:5px 10px;cursor:pointer}
 </style>
 <script>
 {
-const VERSION='1.38.1';
+const VERSION='1.39.0';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1403,6 +1406,7 @@ function updateSave(){
   else if(waiting){s='端末に保存済み・同期待ち';k='busy'}
   else s='同期済み';
   m.dataset.st=k;m.title=s;m.setAttribute('aria-label',s);
+  document.getElementById('rescueNotice').hidden=saveErr!=='local';
 }
 
 /* ---------- 以前の版（この端末の中だけに残す） ----------
@@ -2446,6 +2450,7 @@ $('#bDoc').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   {t:'画像データを書き出す',on:saveImageTransfer},
   {t:'画像データを読み込む…',on:()=>$('#fileImagePack').click()},
   {t:'ゴミ箱…',on:()=>V.showTrash().catch(V.err)},
+  {t:'編集中の原稿を緊急退避',on:rescueLocal,danger:saveErr==='local'},
   {sep:1},
   {t:'この原稿を削除…',danger:true,on:delDlg}
 ]));
@@ -2649,9 +2654,36 @@ async function loadImageTransfer(file){
 }
 $('#fileImagePack').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)await loadImageTransfer(f)});
 
+/* Emergency export is memory-only. Overlay current DOM (which can be newer
+   than S.docs) without calling commitDoc, doSave or reading image storage. */
+function rescueSnapshot(){
+  const current=openedId===S.cur?doc():null,ids=[];
+  const docs=live().flatMap(d=>{
+    let x=d;
+    if(current===d){
+      const html=serial(),title=titleEd.textContent.trim();
+      if(html!==d.html||title!==d.title)x={...d,html,title,sample:false,updatedAt:now()};
+    }
+    return x.sample?[]:[backupDoc(x,null,ids,{preserveStyle:true})];
+  });
+  return {app:'Writer',version:VERSION,emergency:true,exportedAt:new Date().toISOString(),cats:S.cats.map(backupCat),docs};
+}
+function rescueLocal(){
+  if(!S||ownerLocked())return;
+  try{
+    const data=rescueSnapshot(),raw=JSON.stringify(data,null,2);
+    if(!data.docs.length&&!data.cats.length){toast('退避できるデータはありません。');return}
+    if(!confirm('現在メモリ上にある原稿（'+data.docs.length+'件）とカテゴリ・表記ルールをJSONファイルに緊急退避します。\n画像実体（画像名・参照のみ保持）、履歴・ゴミ箱・端末固有の設定・クラウドにしかない原稿は含みません。通常のバックアップではありません。\n復旧後に「バックアップから読み込む」で追加できます。画像の再選択が必要になる場合があります。既存データは置き換えません。\n退避ファイルを保存しますか？'))return;
+    if(ownerLocked())return;
+    BAK.download(BAK.filename('Writer').replace('-backup-','-編集中データ退避-').replace(/\.zip$/,'.json'),new Blob([raw],{type:'application/json'}));
+    toast('退避ファイルを作成しました。保存先をご確認ください。',null,5000);
+  }catch(e){toast('退避ファイルを保存できません：'+e.message+'。本文のコピーもお試しください。',null,8000)}
+}
+$('#rescueNow').addEventListener('click',rescueLocal);
+
 async function saveBackup(){
   try{
-    await doSave();if(saveErr==='local')BAK.fail('原稿を端末に保存できません。');
+    await doSave();if(saveErr==='local')BAK.fail('原稿を端末に保存できません。「編集中の原稿を緊急退避」をお使いください。');
     const warnings=[],vault=await V.backup(),hs=vault.history,ids=[];
     for(const t of vault.trash)BAK.safeHTML(t.body.html,null,ids,{preserveStyle:true});
     const docs=live().filter(x=>!x.sample).map(x=>backupDoc(x,null,ids,{preserveStyle:true}));
@@ -2759,7 +2791,7 @@ updateOwnerLock();
   if(!live().length){const d=blankDoc(S.cats[0].id);d._touch=true;S.docs.push(d)}
   if(!doc())S.cur=(live().filter(d=>catOf(d)===S.curCat).sort(byNew)[0]||live().sort(byNew)[0]).id;
   applyPrefs();showDoc(S.cur);
-  if(!idb)toast('このブラウザでは端末に保存できません。ログインして同期するか、バックアップをこまめに取ってください',null,8000);
+  if(!idb){saveErr='local';updateSave();toast('このブラウザでは端末に保存できません。アプリを閉じる前に緊急退避してください。',null,8000)}
   initFirebase();
   setInterval(histTick,60*1000);histCleanup();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
