@@ -24,11 +24,11 @@ let fixture={},tick=0,calls=[],lost=false,race=false,badRead=new Set(),gate=null
 const root='projects/fixture/databases/(default)/documents/users/fixture-user/'+SYNC_COLLECTION;
 const cloneF=x=>JSON.parse(JSON.stringify(x)),response=(x,status=200)=>new Response(JSON.stringify(x),{status});
 const wire=(name,fields)=>({name,fields,updateTime:new Date(1800000000000+(++tick)*1000).toISOString()});
-function fixtureStart(rows){
+async function fixtureStart(rows){
  fixture=rows?cloneF(rows):{};tick=200;calls=[];lost=false;race=false;
  const user={uid:'fixture-user',getIdToken:async()=>'fixture-token'};
  auth={currentUser:user};fuid=user.uid;authKnown=true;authGeneration++;mode='online';saveErr=null;
- localStorage.setItem('backup-owner-v1-Writer',user.uid);updateOwnerLock();renderAllSide();
+ if(!await ownerBinding.claim(user.uid,'fixture@example.invalid',false,()=>true))throw Error('fixture owner binding failed');updateOwnerLock();renderAllSide();
  schedulePush=function(){};
  window.FB={collection:()=>({}),onSnapshot:(ref,opt,cb,err)=>{listener=cb;listenCount++;return ()=>{listener=null}}};
  window.fetch=async(url,opt)=>{
@@ -58,7 +58,12 @@ function snapshot(ids,changes=ids,meta={}){
 window.T={
  ready:()=>idb&&S&&openedId&&authKnown,
  flush:()=>requireSaved(),
- start:fixtureStart,cloud:()=>cloneF(fixture),calls:()=>cloneF(calls),
+ start:fixtureStart,ownerState:()=>({kind:ownerBinding.kind,reason:ownerBinding.reason,uid:ownerBinding.owner(),locked:ownerLocked(),authKnown}),
+ marker:()=>tx("kv","readonly",s=>s.get(OWNER_KEY)),mirror:()=>localStorage.getItem(OWNER_MIRROR),
+ dropMirror:()=>localStorage.removeItem(OWNER_MIRROR),setMirror:v=>localStorage.setItem(OWNER_MIRROR,v),
+ dropMarker:()=>tx("kv","readwrite",s=>s.delete(OWNER_KEY)),
+ tryClaim:id=>ownerBinding.claim(id,"fixture@example.invalid",false,()=>true),
+ raceClaim:async()=>{const a=ownerBindingFactory(),b=ownerBindingFactory();await Promise.all([a.load(async()=>false),b.load(async()=>false)]);return Promise.all([a.claim("account-A","A",false,()=>true),b.claim("account-B","B",false,()=>true)])},cloud:()=>cloneF(fixture),calls:()=>cloneF(calls),
  rows:()=>S.docs,
  seed:()=>vaultRestore({id:'item',title:'fixture',cat:S.cats[0].id,mode:'n',html:'<p>alpha <span class="cm" data-c="c1">commented</span></p>',memos:[{id:'m1',t:'memo'}],comments:{c1:{t:'comment'}},created:now()},'item'),
  edit:async body=>{await requireSaved();const d={...S.docs[recIdx('item')],html:'<p>'+body+' <span class="cm" data-c="c1">commented</span></p>',dirty:true,updatedAt:now()};await putLocal(d);openedId=null;showDoc(d.id);await requireSaved()},
@@ -133,7 +138,12 @@ with sync_playwright() as p:
     except Exception as e:assert 'response lost' in str(e),e
     else:raise AssertionError('lost response not simulated')
     assert row()['dirty'] and row()['syncPending'] and 'beta' in ev('T.body()')
-    ev("T.edit('gamma')");saved=ev('T.cloud()');load();ev('x=>T.start(x)',saved)
+    ev("T.edit('gamma')");saved=ev('T.cloud()')
+    marker=ev('T.marker()');assert marker['uid']=='fixture-user' and marker['project']=='fixture'
+    ev('T.dropMirror()');assert ev('T.mirror()') is None and ev('T.ownerState().uid')=='fixture-user'
+    load();assert ev('T.marker()')==marker and ev('T.mirror()')=='fixture-user' and ev('T.ownerState().locked')
+    assert ev("T.tryClaim('other')") is False
+    ev('x=>T.start(x)',saved)
     ev('T.push()');assert row()['dirty'] and 'beta' in ev('T.body()') and 'syncPending' not in row()
     ev('T.push()');assert 'gamma' in ev('T.body()') and not row()['dirty']
     ev("T.edit('local edit')");ev('T.race()')
@@ -277,4 +287,37 @@ with sync_playwright() as p:
     assert any(c['id']==restored['cat'] and c['notation'][0]['ok']=='OK' for c in ev('T.catState().list'))
     assert not errors,errors
     print('PASS: emergency JSON from latest DOM after CAS failure, categories, notes/comments, safe missing image remap, additive recovery and owner lock')
+    c.close()
+    # Legacy migration from the old mirror preserves existing cloud-linked records.
+    c=browser.new_context(service_workers='block',accept_downloads=True)
+    c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',r.request.url) else r.abort())
+    page=c.new_page();errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
+    page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
+    load();ev('T.start(null)');ev('T.seed()');ev('T.push()')
+    saved=ev('T.cloud()');ev('T.dropMarker()');assert ev('T.mirror()')=='fixture-user'
+    load();assert ev('T.marker()')['uid']=='fixture-user' and ev('T.ownerState().locked')
+    ev('x=>T.start(x)',saved);assert not ev('T.ownerState().locked')
+    # A conflicting mirror cannot replace the durable owner or unlock records.
+    ev("T.setMirror('other')");load()
+    state=ev('T.ownerState()');assert state['kind']=='error' and state['reason']=='conflict' and state['locked'],state
+    assert ev('T.marker()')['uid']=='fixture-user'
+    assert not page.locator('#syncOwnerLogin').is_visible()
+    assert ev("T.tryClaim('other')") is False
+    # If both old and new ownership records are lost but cloud-linked docs remain, do not guess.
+    ev('T.dropMarker()');ev('T.dropMirror()');load()
+    state=ev('T.ownerState()');assert state['kind']=='error' and state['reason']=='missing' and state['locked'],state
+    assert ev("T.tryClaim('other')") is False and ev('T.marker()') is None
+    assert any(r['id']=='item' for r in ev('T.rows()'))
+    assert not errors,errors
+    c.close()
+    c=browser.new_context(service_workers='block',accept_downloads=True)
+    c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',r.request.url) else r.abort())
+    page=c.new_page();errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
+    page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
+    load();result=ev('T.raceClaim()');assert result.count(True)==1 and result.count(False)==1,result
+    assert ev('T.marker()')['uid'] in ('account-A','account-B')
+    assert not errors,errors
+    print('PASS: durable owner marker, loss of mirror, legacy migration, mismatch and missing-owner lock, atomic first association')
     c.close();browser.close()
