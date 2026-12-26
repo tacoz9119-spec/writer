@@ -331,6 +331,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 }
 @media (max-width:900px){#side,#cmts{display:none}.bar{overflow-x:auto}}
 </style>
+<style>.sync-details-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:0 0 14px}.sync-details-list dt{font-size:0.85em;opacity:.8}.sync-details-list dd{margin:0 0 8px;overflow-wrap:anywhere;font-weight:500}.sync-details-list dd:last-child{margin-bottom:0}</style>
 </head>
 <body>
 <header class="bar" id="bar">
@@ -1059,7 +1060,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.39.0';
+const VERSION='1.40.0';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1123,7 +1124,7 @@ function doSave(){
    if(any&&!failed)schedulePush(5000);
    return !localPending;
   }catch(e){saveErr='local';localPending=true;return false}
-  finally{savingLocal--;if(S)confirmSync();updateSave();if(localPending&&saveErr!=='local'){clearTimeout(saveT);saveT=setTimeout(doSave,400)}}
+  finally{savingLocal--;updateSave();if(localPending&&saveErr!=='local'){clearTimeout(saveT);saveT=setTimeout(doSave,400)}}
  });
  localTail=task;return task;
 }
@@ -1159,8 +1160,26 @@ let remoteReady=false,remotePending=0,remoteListenError=null,remoteRetryT=0,remo
 const remoteErrors=new Map();
 const RECEIVE_RETRY=20000;
 function receiveComplete(){return remoteReady&&!remotePending&&!remoteWorking&&!remoteListenError&&!remoteErrors.size}
-function syncComplete(){return mode==='online'&&receiveComplete()&&!saveErr&&!localPending&&!savingLocal&&!dirtyAny()&&!catsMeta.conflict}
-function confirmSync(){if(!pushing&&syncComplete())lastSync=now()}
+const SYNC_STAMP_KEY='sync-confirmed-v1-Writer';
+let lastSyncRecord=null,manualSyncBusy=false,manualRequest=null;
+function currentSyncIdentity(){return authKnown&&fuid&&auth?.currentUser?.uid===fuid&&CFG?.projectId?{uid:fuid,project:CFG.projectId}:null}
+function sameSyncIdentity(a,b){return !!a&&!!b&&a.uid===b.uid&&a.project===b.project}
+function lastSyncConfirmed(){
+ const who=currentSyncIdentity();if(!who)return 0;
+ let saved=null;try{saved=JSON.parse(localStorage.getItem(SYNC_STAMP_KEY)||'null')}catch(e){}
+ return Math.max(...[saved,lastSyncRecord].map(x=>sameSyncIdentity(x,who)&&Number.isSafeInteger(x.at)&&x.at>0?x.at:0));
+}
+function syncLastText(){const at=lastSyncConfirmed();if(!at)return 'まだ確認されていません';const d=new Date(at),pad=n=>String(n).padStart(2,'0');return d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())}
+function syncPendingText(){return currentSyncIdentity()?pendingSyncCount()+'件（削除を含む）':'—'}
+function recordSync(){
+ lastSyncRecord={...currentSyncIdentity(),at:Date.now()};
+ try{localStorage.setItem(SYNC_STAMP_KEY,JSON.stringify(lastSyncRecord))}catch(e){}
+}
+let manualAwaitEpoch=-1;
+function pendingSyncCount(){return S.docs.filter(d=>!d.sample&&(d.dirty||d.syncPending)).length+(catsMeta.dirty||catsMeta.syncPending||catsMeta.conflict?1:0)}
+function syncReceiveText(){return currentSyncIdentity()?remoteErrors.size+'件'+(remoteListenError?'（接続エラーあり）':''):'—'}
+function syncComplete(){return mode==='online'&&receiveComplete()&&!saveErr&&!localPending&&!savingLocal&&!pendingSyncCount()}
+function confirmSync(s){if(s?.valid()&&currentSyncIdentity()&&!pushing&&syncComplete()){recordSync();lastSync=lastSyncRecord.at}}
 function session(){const who=fuid,user=auth?.currentUser,gen=authGeneration,epoch=syncEpoch;return{project:CFG?.projectId,collection:SYNC_COLLECTION,user,valid:()=>!!who&&who===fuid&&auth?.currentUser===user&&user?.uid===who&&authGeneration===gen&&syncEpoch===epoch&&mode==='online'}}
 function checkSession(s){if(s)AS.valid(s)}
 const recIdx=id=>S.docs.findIndex(d=>d.id===id);
@@ -1238,7 +1257,7 @@ async function syncRemote(id,s=session()){
  AS.valid(s);remoteWorking=true;updateSave();
  try{const r=await AS.read(s,id,id==='_cats'?null:'parts');AS.valid(s);await V.lock(()=>id==='_cats'?applyCats(r,s):applyRemoteInner(id,r,s));AS.valid(s);remoteErrors.delete(id)}
  catch(e){if(s.valid()){remoteErrors.set(id,e);retryRemote(s)}throw e}
- finally{remoteWorking=false;if(s.valid())confirmSync();updateSave()}
+ finally{remoteWorking=false;if(s.valid())confirmSync(s);updateSave()}
 }
 async function pushCats(){
  const s=session();AS.valid(s);const before=await AS.read(s,'_cats',null);let target=null;
@@ -1280,12 +1299,12 @@ function dirtyAny(){return catsMeta.dirty||S.docs.some(d=>d.dirty&&!d.sample)}
 async function pushAll(){
  clearTimeout(pushT);if(mode!=='online'||pushing)return false;if(V.busy||BAK.runLocked.busy||remoteWorking||remotePending){schedulePush(1000);return false}
  if(!navigator.onLine){mode='offline';stopSync();updateSave();return false}
- const s=session();pushing=true;updateSave();
- try{await requireSaved();AS.valid(s);if(catsMeta.dirty&&!catsMeta.conflict)await pushCats();
-  for(const d of [...S.docs])if(d.dirty&&!d.sample){AS.valid(s);await pushOne(d)}
+ const s=session();let confirmed=false;pushing=true;updateSave();
+ try{await requireSaved();AS.valid(s);if(catsMeta.dirty&&!catsMeta.conflict){await pushCats();confirmed=true}
+  for(const d of [...S.docs])if(d.dirty&&!d.sample){AS.valid(s);await pushOne(d);confirmed=true}
   AS.valid(s);if(saveErr!=='local')saveErr=null;return syncComplete()
  }catch(e){if(s.valid()){if(saveErr!=='local')saveErr=e?.code||'error';setTimeout(()=>{if(s.valid())schedulePush(0)},20000)}return false}
- finally{pushing=false;if(s.valid())confirmSync();updateSave()}
+ finally{pushing=false;if(confirmed&&s.valid())confirmSync(s);updateSave()}
 }
 /* Server snapshots are authoritative only after excluding cache/pending writes.
    Track queued work immediately, retry failed IDs even without a new notification,
@@ -1317,7 +1336,14 @@ function enqueueRemote(s,ids,fullIds=null){
  };
  remoteQueue=remoteQueue.catch(()=>{}).then(run).finally(()=>{
   if(!s.valid())return;
-  remotePending--;retryRemote(s);confirmSync();updateSave();
+  remotePending--;retryRemote(s);
+  // A manual recheck is considered complete only after an authoritative snapshot.
+  if(manualAwaitEpoch===syncEpoch&&receiveComplete()){
+   manualAwaitEpoch=-1;
+   if(!pendingSyncCount()&&saveErr&&saveErr!=='local')saveErr=null;
+   if(pendingSyncCount())schedulePush(0);
+  }
+  confirmSync(s);updateSave();
  });
  return remoteQueue;
 }
@@ -1330,8 +1356,8 @@ function onRemote(snap,s=session()){
  remoteReady=true;remoteListenError=null;
  return enqueueRemote(s,ids,first?new Set(ids):null);
 }
-function startSync(){
- stopSync();mode=navigator.onLine?'online':'offline';updateSave();
+function startSync(manual=false){
+ stopSync();if(manual)manualAwaitEpoch=syncEpoch;mode=navigator.onLine?'online':'offline';updateSave();
  if(mode!=='online')return;
  const s=session();
  const failed=err=>{
@@ -1341,10 +1367,10 @@ function startSync(){
  };
  try{unsubRemote=FB.onSnapshot(FB.collection(fdb,'users',fuid,SYNC_COLLECTION),{includeMetadataChanges:true},snap=>onRemote(snap,s),failed)}
  catch(e){failed(e)}
- checkLatest().then(()=>{if(s.valid())schedulePush(500)});
+ if(!manual)checkLatest().then(()=>{if(s.valid())schedulePush(500)});
 }
 function stopSync(){
- syncEpoch++;if(unsubRemote){unsubRemote();unsubRemote=null}
+ syncEpoch++;manualAwaitEpoch=-1;if(unsubRemote){unsubRemote();unsubRemote=null}
  clearTimeout(pushT);clearTimeout(remoteRetryT);clearTimeout(remoteReconnectT);remoteRetryT=remoteReconnectT=0;
  remoteReady=false;remotePending=0;remoteListenError=null;remoteErrors.clear();
 }
@@ -1390,7 +1416,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('pagehide',()=>{doSave()});
 function updateSave(){
   const m=document.getElementById('saveMark');if(!m||!S)return;
-  const waiting=S.docs.some(d=>d.dirty&&!d.sample)||catsMeta.dirty;
+  const waiting=pendingSyncCount()>0;
   let s,k='done';
   if(saveErr==='local'){s='端末に保存できません';k='err'}
   else if(localPending||savingLocal){s='保存中…';k='busy'}
@@ -1406,7 +1432,7 @@ function updateSave(){
   else if(waiting){s='端末に保存済み・同期待ち';k='busy'}
   else s='同期済み';
   m.dataset.st=k;m.title=s;m.setAttribute('aria-label',s);
-  document.getElementById('rescueNotice').hidden=saveErr!=='local';
+  document.getElementById('rescueNotice').hidden=saveErr!=='local';paintSyncDetails(s);
 }
 
 /* ---------- 以前の版（この端末の中だけに残す） ----------
@@ -2470,10 +2496,36 @@ $('#bMore').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
 function syncRows(){
   if(!CFG||!window.FB)return [{t:'同期…',k:'同期なし',on:syncDlg}];
   if(!fuid)return [{t:'ログイン…',on:syncDlg}];
-  return [...(catsMeta.conflict?[{t:'カテゴリ・表記ルールの競合を確認…',on:catConflictDlg}]:[]),{t:'今すぐ同期',k:lastSync?shortDate(lastSync)+' に同期済み':'まだ同期していません',on:syncNow},{t:'ログアウト',k:userEmail||'',on:logout}];
+  return [...(catsMeta.conflict?[{t:'カテゴリ・表記ルールの競合を確認…',on:catConflictDlg}]:[]),{t:'同期の詳細…',k:document.getElementById('saveMark').title,on:openSyncDetails},{t:'今すぐ同期',on:syncNow},{t:'ログアウト',k:userEmail||'',on:logout}];
 }
 function shortDate(t){const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')}
-async function syncNow(){if(mode!=='online'){toast(navigator.onLine?'ログインしていません':'オフラインのため同期できません');return}const ok=await pushAll();toast(ok?'同期しました':'同期が完了していません。保存・同期状態をご確認ください')}
+function paintSyncDetails(status){
+ const panel=document.getElementById('sync-details-list');if(!panel||panel.nodeType!==1)return;
+ if(!currentSyncIdentity()){const sc=document.getElementById('scrim');sc.hidden=true;sc.innerHTML='';return}
+ for(const [id,value] of [['sync-details-status',status],['sync-last',syncLastText()],['sync-pending',syncPendingText()],['sync-receive',syncReceiveText()]]){
+  const el=document.getElementById(id);if(el)el.textContent=value;
+ }
+ const b=document.getElementById('sync-detail-now');if(b)b.disabled=manualSyncBusy;
+}
+function openSyncDetails(){
+ if(ownerLocked()||!currentSyncIdentity())return;
+ const d=dialog({title:'同期の詳細',cancel:false,body:'<dl class="sync-details-list" id="sync-details-list"><dt>今の状態</dt><dd id="sync-details-status" role="status"></dd><dt>最終同期確認（この端末）</dt><dd id="sync-last"></dd><dt>送信未確認</dt><dd id="sync-pending"></dd><dt>受信エラー</dt><dd id="sync-receive"></dd></dl><p class="small">原稿・カテゴリ・表記ルール・画像の参照情報が同期されます。画像ファイル・履歴・ゴミ箱はこの端末のみです。</p><div class="dact"><button class="pri" id="sync-detail-now" type="button">今すぐ同期</button></div>'});
+ d.el.querySelector('#sync-detail-now').onclick=syncNow;updateSave();
+}
+async function syncNow(){
+ if(ownerLocked()||!currentSyncIdentity()){toast('ログインしてから同期してください。');return}
+ if(!navigator.onLine||mode==='offline'){toast('オフラインのため同期できません。');return}
+ if(mode!=='online'){toast('ログインしてから同期してください。');return}
+ if(manualRequest&&sameSyncIdentity(manualRequest,currentSyncIdentity())&&!remoteReady&&!remoteListenError&&Date.now()-manualRequest.at<3000){toast('最新の版を確認中です。');return}
+ if(manualSyncBusy||pushing||remoteWorking||remotePending||checking||V.busy||BAK.runLocked.busy){toast('同期・保存処理中です。状態をご確認ください。');return}
+ const s=session();manualSyncBusy=true;updateSave();
+ try{
+  await requireSaved();if(!s.valid()||!navigator.onLine)return;
+  if(pushing||remoteWorking||remotePending||checking||V.busy||BAK.runLocked.busy){toast('同期・保存処理中です。状態をご確認ください。');return}
+  manualRequest={...currentSyncIdentity(),at:Date.now()};startSync(true);toast('最新の版を確認しています。同期状態をご確認ください。');
+ }catch(e){toast(saveErr==='local'?'端末に保存できません。緊急退避をご利用ください。':'同期を開始できませんでした。同期状態をご確認ください。')}
+ finally{manualSyncBusy=false;updateSave()}
+}
 async function logout(){try{await requireSaved()}catch(e){toast(e.message);return}if(dirtyAny()&&!confirm('未同期の原稿・カテゴリが端末に残ります。ログアウトしますか？'))return;try{await FB.signOut(auth)}catch(e){toast('ログアウトできませんでした');return}toast('ログアウトしました。原稿はこの端末に残っています')}
 function applyPrefs(){
   const h=document.documentElement,p=S.prefs;

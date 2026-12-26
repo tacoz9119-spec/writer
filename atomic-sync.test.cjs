@@ -62,15 +62,16 @@ function receiveFixture(){
  const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i);return html.slice(i,j)};
  const calls=[],timers=new Map(),rows=new Map([['absent',{id:'absent',remoteAt:1}],['unsent',{id:'unsent',dirty:true}]]),bad=new Set(['first']);
  let timer=0;const el={dataset:{},setAttribute(){}},mark={dataset:{},setAttribute(){}};
+ const storage=new Map();let clock=1800000000000;
  const user={uid:'fixture'},catsMeta={dirty:false,remoteAt:0},context=vm.createContext({
-  console,CFG:{projectId:'fixture'},SYNC_COLLECTION:coll,fuid:user.uid,auth:{currentUser:user},mode:'online',now:()=>Date.now(),S:{get docs(){return [...rows.values()]}},catsMeta,
+  console,Date:{now:()=>++clock},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},paintSyncDetails(){},schedulePush(){},CFG:{projectId:'fixture'},SYNC_COLLECTION:coll,fuid:user.uid,auth:{currentUser:user},mode:'online',now:()=>Date.now(),S:{get docs(){return [...rows.values()]}},catsMeta,
   localPending:false,savingLocal:0,saveErr:null,pushing:false,lastSync:0,syncWait:false,
   unsubRemote:null,pushT:0,AS:{valid:s=>{if(!s.valid())throw Error('invalid session')},read:async(s,id)=>{calls.push(id);if(bad.has(id))throw Error('receive failed');return id==='absent'?null:{id}}},
   V:{busy:false,lock:fn=>fn()},BAK:{runLocked:{busy:false}},applyRemoteInner:async(id,r)=>{if(r)rows.set(id,{id,remoteAt:1});else rows.delete(id)},
   applyCats:async r=>{if(r)catsMeta.remoteAt=1},document:{getElementById:()=>el},
   setTimeout:fn=>{timers.set(++timer,fn);return timer},clearTimeout:id=>timers.delete(id)
  });
- vm.runInContext(between('let authGeneration=0,','function checkSession')+between('function dirtyAny(){','async function pushAll(')+between('async function syncRemote(','async function pushCats(')+between('let remoteQueue=Promise.resolve();','function startSync()')+between('function stopSync(){','/* 起動時やアプリに戻ったとき')+between('function updateSave(){','/* ---------- 以前の版')+'authKnown=true;',context);
+ vm.runInContext(between('let authGeneration=0,','function checkSession')+between('function dirtyAny(){','async function pushAll(')+between('async function syncRemote(','async function pushCats(')+between('let remoteQueue=Promise.resolve();','function startSync(')+between('function stopSync(){','/* 起動時やアプリに戻ったとき')+between('function updateSave(){','/* ---------- 以前の版')+'authKnown=true;',context);
  const run=code=>vm.runInContext(code,context);
  const snap=(ids,changes=ids,metadata={})=>({docs:ids.map(id=>({id,metadata:{}})),metadata,docChanges:()=>changes.map(id=>({doc:{id}}))});
  const notify=(...args)=>{context.snapshot=snap(...args);return run('onRemote(snapshot)')};
@@ -105,4 +106,20 @@ test('Writer category receive failure does not block other documents and categor
  f.catsMeta.conflict={remote:[]};f.run('updateSave()');assert.equal(f.el.title,'カテゴリ・表記ルールの競合を確認してください');assert.equal(f.run('syncComplete()'),false);
  delete f.catsMeta.conflict;f.run('stopSync();updateSave()');await f.notify(['later'],[]);
  assert.equal(f.calls.at(-1),'_cats'); // missing previously synced category ID is explicitly rechecked
+});
+
+test('last confirmed time is owner/project-scoped and advances only on successful authoritative reconciliation',async()=>{
+ const f=receiveFixture(),stamp=()=>f.run('lastSyncConfirmed()');
+ assert.equal(stamp(),0);assert.equal(f.run('pendingSyncCount()'),1);
+ f.rows.delete('unsent');await f.notify([],[],{fromCache:true});assert.equal(stamp(),0);
+ await f.notify(['first','later']);assert.equal(stamp(),0);assert.equal(f.run('syncReceiveText()'),'1件');
+ f.bad.clear();await f.retry();const first=stamp();assert.ok(first>0);assert.equal(f.run('pendingSyncCount()'),0);
+ f.run('lastSyncRecord=null;lastSync=0');assert.equal(stamp(),first);
+ f.run("fuid='other'");assert.equal(stamp(),0);assert.equal(f.run('syncPendingText()'),'—');f.run("fuid='fixture'");
+ f.run("CFG.projectId='other'");assert.equal(stamp(),0);f.run("CFG.projectId='fixture'");assert.equal(stamp(),first);
+ f.run('confirmSync()');assert.equal(stamp(),first);
+ f.rows.get('first').dirty=true;await f.notify(['first','later'],[]);assert.equal(stamp(),first);delete f.rows.get('first').dirty;
+ f.run('saveErr="local"');await f.notify(['first','later'],[]);assert.equal(stamp(),first);f.run('saveErr=null');
+ await f.notify(['first','later'],[],{hasPendingWrites:true});assert.equal(stamp(),first);
+ await f.notify(['first','later'],[]);assert.ok(stamp()>first);
 });
