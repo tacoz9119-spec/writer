@@ -1120,7 +1120,7 @@ function doSave(){
    if(any&&!failed)schedulePush(5000);
    return !localPending;
   }catch(e){saveErr='local';localPending=true;return false}
-  finally{savingLocal--;updateSave();if(localPending&&saveErr!=='local'){clearTimeout(saveT);saveT=setTimeout(doSave,400)}}
+  finally{savingLocal--;if(S)confirmSync();updateSave();if(localPending&&saveErr!=='local'){clearTimeout(saveT);saveT=setTimeout(doSave,400)}}
  });
  localTail=task;return task;
 }
