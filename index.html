@@ -421,6 +421,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
   </main>
 </div>
 <input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileImagePack" accept=".zip,application/zip" hidden>
 <input type="file" id="fileBk" accept=".zip,.json,application/zip,application/json" hidden>
 <button id="bFocusOff" type="button" aria-label="集中モードを終える" title="集中モードを終える（Esc）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/></svg></button>
 <div id="menus"></div>
@@ -613,6 +614,157 @@ function safeHTML(s,assetMap,ids){
   return t.innerHTML
 }
 g.BackupV1={MAX,fail,obj,arr,id,str,clone,checked,parse,canonical,strip,unique,nestedIds,hash,random,alias,claimOwner,version,plan,pack,read,filename,download,preview,exportNotice,allHistory,idbAll,write,historyPlan,stageHistory,assetPlan,stateCAS,runLocked,collectAssets,safeHTML,zip,unzip};
+})(globalThis);
+</script>
+<script>
+/* Kousei / Writer image-only transfer, using the fixed backup-v1 ZIP codec.
+   Deliberately distinct app id: these archives must never load as document backups. */
+(function(g){
+'use strict';
+const B=BackupV1, KIND='image-transfer-v1';
+function appId(app){if(app!=='Kousei'&&app!=='Writer')B.fail('対応していないアプリです。');return app+'-Images'}
+function ids(list){const a=B.arr(list,'画像ID一覧'),set=new Set();for(const x of a){B.id(x);if(set.has(x))B.fail('画像IDが重複しています。');set.add(x)}return set}
+function uniqueIds(list){return [...new Set(list)].map(B.id)}
+async function exportImages(app,version,referenced,get,warnings=[]){
+  const name=appId(app), imageIds=uniqueIds(referenced);
+  if(!imageIds.length)B.fail('書き出す画像の参照がありません。');
+  const assets=await B.collectAssets(imageIds,get,warnings);
+  const pack=await B.pack(name,version,{app:name,version,kind:KIND,docs:[],imageIds},[],assets,warnings,{imageTransfer:true,images:'端末のみ'});
+  return {...pack,filename:B.filename(app+'-images').replace('-backup-','-')}
+}
+async function readImages(file,app,version){
+  const name=appId(app),input=await B.read(file,name,[],version);
+  if(input.legacy||input.data.kind!==KIND||input.history.length||!Array.isArray(input.data.docs)||input.data.docs.length||Object.keys(input.data).some(k=>!['app','version','kind','docs','imageIds'].includes(k)))B.fail('画像引き継ぎ用のZIPではありません。');
+  const listed=ids(input.data.imageIds);for(const key of input.assets.keys())if(!listed.has(key))B.fail('画像管理情報が不正です。');
+  return {...input,listed};
+}
+async function sameBlob(a,b){
+  if(!(a instanceof Blob)||!(b instanceof Blob)||a.size!==b.size||a.type!==b.type)return false;
+  return await B.hash(new Uint8Array(await a.arrayBuffer()))===await B.hash(new Uint8Array(await b.arrayBuffer()))
+}
+// No remapping: this is a transfer into an already-synced reference, not import of a document.
+async function plan(input,referenced,get,transient=()=>undefined){
+  const wanted=new Set(uniqueIds(referenced)),add=new Map(),same=[],conflict=[],unreferenced=[],missing=[];
+  for(const key of input.listed){
+    if(!wanted.has(key)){unreferenced.push(key);continue}
+    const b=input.assets.get(key);if(!b){missing.push(key);continue}
+    const old=await get(key);
+    if(old!==undefined&&old!==null){if(await sameBlob(old,b))same.push(key);else conflict.push(key);continue}
+    const tmp=await transient(key);
+    if(tmp&&!(await sameBlob(tmp,b))){conflict.push(key);continue}
+    add.set(key,b)
+  }
+  return {add,same,conflict,unreferenced,missing}
+}
+function preview(p,warnings){
+  return ['画像データを読み込む','不足画像の追加：'+p.add.size+'件','同じ画像：'+p.same.length+'件','競合（既存の画像を維持）：'+p.conflict.length+'件','参照なし（文書同期後に再読み込み可能）：'+p.unreferenced.length+'件','ZIPに実体がない画像：'+p.missing.length+'件',...(warnings.length?['注意：'+warnings.length+'項目',...warnings.slice(0,5)]:[]),'原稿・作品・既存画像は変更しません。読み込みますか？'].join('\n')
+}
+function result(p){return '画像'+p.add.size+'件を追加（同じ画像'+p.same.length+'件、競合'+p.conflict.length+'件、参照なし'+p.unreferenced.length+'件、不足'+p.missing.length+'件）'}
+async function apply(db,p){
+  if(!p.add.size)return;
+  // add(), not put(): an image written concurrently causes a transaction abort,
+  // and therefore the existing image is never replaced.
+  await B.write(db,['imgs'],t=>{const st=t.objectStore('imgs');for(const [key,blob] of p.add)st.add(blob,key)})
+}
+g.ImageTransferV1={exportImages,readImages,plan,preview,result,apply,sameBlob,uniqueIds};
+})(globalThis);
+
+/* Writer new static image preparation. Only newly inserted images go through
+   this; full backups, manual recovery and image transfer keep the stored bytes. */
+(function(g){
+'use strict';
+const MAX_WIDTH=1280,MAX_EDGE=1920,TARGET=500*1024,INPUT_MAX=64*1024*1024, MAX_PIXELS=48*1000*1000;
+const fail=m=>{throw new Error(m)};
+function dimensions(w,h){
+  if(!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1)fail('画像の寸法が不正です。');
+  const k=Math.min(1,MAX_WIDTH/w,MAX_EDGE/Math.max(w,h));
+  return {width:Math.max(1,Math.min(MAX_WIDTH,Math.round(w*k))),height:Math.max(1,Math.min(MAX_EDGE,Math.round(h*k))),scaled:k<1}
+}
+// Avoid silently flattening animation. GIF is kept intact only if already small.
+// APNG/WebP animation is rejected for resizing (small APNG is kept as PNG).
+function formatInfo(a){
+  const png=a.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>a[i]===v);
+  const webp=a.length>=12&&String.fromCharCode(...a.subarray(0,4))==='RIFF'&&String.fromCharCode(...a.subarray(8,12))==='WEBP';
+  const gif=a.length>=6&&/^GIF8[79]a$/.test(String.fromCharCode(...a.subarray(0,6)));
+  const jpeg=a.length>=3&&a[0]===255&&a[1]===216&&a[2]===255;
+  let animated=gif, malformed=false,sourceWidth=0,sourceHeight=0;
+  const d=new DataView(a.buffer,a.byteOffset,a.byteLength);
+  if(png){
+    let p=8,ended=false;
+    while(p+12<=a.length){
+      const n=d.getUint32(p),tag=String.fromCharCode(...a.subarray(p+4,p+8));
+      if(n>a.length-p-12){malformed=true;break}
+      if(tag==='IHDR'&&n>=8){sourceWidth=d.getUint32(p+8);sourceHeight=d.getUint32(p+12)}
+      if(tag==='acTL')animated=true;
+      p+=12+n;if(tag==='IEND'){ended=true;break}
+    }if(!ended)malformed=true
+  }
+  if(webp){
+    let p=12;
+    while(p+8<=a.length){
+      const tag=String.fromCharCode(...a.subarray(p,p+4)),n=d.getUint32(p+4,true);
+      if(n>a.length-p-8){malformed=true;break}
+      if(tag==='ANIM'||tag==='ANMF'||(tag==='VP8X'&&n>=1&&(a[p+8]&2)))animated=true;
+      p+=8+n+(n&1)
+    }
+  }
+  if(gif&&a.length>=10){sourceWidth=d.getUint16(6,true);sourceHeight=d.getUint16(8,true)}
+  return {png,webp,gif,jpeg,animated,malformed,sourceWidth,sourceHeight};
+}
+function loadImage(file){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    const stop=()=>{URL.revokeObjectURL(url);img.onload=null;img.onerror=null};
+    img.onload=()=>{stop();resolve(img)};
+    img.onerror=()=>{stop();reject(new Error('この端末で画像を読み込めません。JPEGまたはPNGの軽量版を選んでください。'))};
+    img.src=url
+  })
+}
+function encode(canvas,type,quality){
+  return new Promise((resolve,reject)=>{
+    try{canvas.toBlob(b=>{if(b&&b.type===type)resolve(b);else reject(new Error('画像を変換できませんでした。'))},type,quality)}
+    catch(e){reject(e)}
+  })
+}
+function hasAlpha(ctx,w,h){
+  const data=ctx.getImageData(0,0,w,h).data;for(let i=3;i<data.length;i+=4)if(data[i]!==255)return true;return false
+}
+async function prepare(file){
+  if(!(file instanceof Blob)||!file.size||file.size>INPUT_MAX||!/^image\//.test(file.type||''))fail('画像ファイルを選んでください（入力上限64 MiB）。');
+  // Vector and executable/unknown media are not supported as new images.
+  if(!/^image\/(jpeg|jpg|png|gif|webp|avif|heic|heif|bmp|tiff|x-tiff|x-icon)$/i.test(file.type))fail('未対応の画像形式です。JPEG・PNG等を選んでください。');
+  const raw=new Uint8Array(await file.arrayBuffer()),info=formatInfo(raw);
+  if(info.malformed)fail('画像のファイル構造が不正です。');
+  if(info.sourceWidth*info.sourceHeight>MAX_PIXELS)fail('画像が大きすぎます。先に縮小した画像を選んでください。');
+  const img=await loadImage(file),w=img.naturalWidth,h=img.naturalHeight;
+  if(w*h>MAX_PIXELS)fail('画像が大きすぎます。先に縮小した画像を選んでください。');
+  const size=dimensions(w,h);
+  if(info.animated){
+    if((info.gif||info.png)&&!size.scaled&&file.size<=TARGET){
+      const type=info.gif?'image/gif':'image/png';
+      return {...size,blob:file.type===type?file:new Blob([file],{type}),notice:'アニメーションを維持するため再圧縮していません。'}
+    }
+    fail('アニメーションを失わないため自動変換しません。軽量なGIF・PNGまたは静止画を選んでください。');
+  }
+  // Already lightweight compatible still image: avoid degrading it by recompression.
+  if(!size.scaled&&file.size<=TARGET&&(info.jpeg||info.png)){
+    const type=info.png?'image/png':'image/jpeg';
+    return {...size,blob:file.type===type?file:new Blob([file],{type}),notice:''}
+  }
+  const c=document.createElement('canvas');c.width=size.width;c.height=size.height;
+  const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)fail('画像の軽量化に失敗しました。');
+  try{
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,size.width,size.height);
+    const type=info.png||hasAlpha(ctx,size.width,size.height)?'image/png':'image/jpeg';
+    let blob=await encode(c,type,0.85);
+    if(type==='image/jpeg'&&blob.size>TARGET){const lower=await encode(c,type,0.80);if(lower.size<blob.size)blob=lower}
+    // Preserve already appropriately sized source when reencoding would increase size.
+    const sourceType=info.png?'image/png':info.jpeg?'image/jpeg':null;
+    if(!size.scaled&&sourceType===type&&file.size<=blob.size)blob=file.type===type?file:new Blob([file],{type});
+    return {...size,blob,notice:blob.size>TARGET?'画質を優先したため容量目安500KBを超えています。':''}
+  }finally{c.width=1;c.height=1}
+}
+g.WriterImageV1={prepare,dimensions,formatInfo,MAX_WIDTH,MAX_EDGE,TARGET};
 })(globalThis);
 </script>
 <script>
@@ -971,7 +1123,16 @@ async function loadImg(id){
   if(b){const u=URL.createObjectURL(b);imgURL.set(id,u);imgBlob.set(id,b);return u}
   return null
 }
-async function putImg(id,blob){memImgs.set(id,blob);const ok=await idbPut('imgs',id,blob);const u=URL.createObjectURL(blob);if(imgURL.has(id))URL.revokeObjectURL(imgURL.get(id));imgURL.set(id,u);imgBlob.set(id,blob);return ok}
+async function putImg(id,blob){
+  if(!idb)return false;
+  try{
+    const old=await idbGet('imgs',id);
+    if(old){if(!await ImageTransferV1.sameBlob(old,blob))return false;}
+    else await BAK.write(idb,['imgs'],t=>t.objectStore('imgs').add(blob,id));
+    if(imgURL.has(id))URL.revokeObjectURL(imgURL.get(id));
+    imgURL.delete(id);imgBlob.delete(id);memImgs.delete(id);return true;
+  }catch(e){return false}
+}
 async function renderFig(f){
   const id=f.dataset.img,name=f.dataset.name||'画像';
   const u=await loadImg(id);
@@ -983,21 +1144,39 @@ function hydrate(root=ed){root.querySelectorAll('figure.im').forEach(renderFig)}
 function serial(){const c=ed.cloneNode(true);const w=document.createTreeWalker(c,NodeFilter.SHOW_TEXT);let tn;while(tn=w.nextNode()){if(tn.textContent.includes('\u200b'))tn.textContent=tn.textContent.replace(/\u200b/g,'')}c.querySelectorAll('figure.im').forEach(f=>{f.innerHTML='';f.classList.remove('sel')});c.querySelectorAll('.cm.on').forEach(s=>s.classList.remove('on'));return c.innerHTML}
 function figHTML(id,name){return '<figure class="im" contenteditable="false" data-img="'+id+'" data-name="'+esc(name)+'"></figure>'}
 function defaultImgName(){const d=new Date();const n=ed.querySelectorAll('figure.im').length+1;return '画像-'+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+n}
+let insertingImage=false;
 async function addImage(file){
   if(!file||!/^image\//.test(file.type)){toast('画像のファイルを選んでください');return}
-  const id=uid();const base=(file.name&&!/^image\.(png|jpe?g|gif|webp|heic)$/i.test(file.name))?file.name.replace(/\.[^.]+$/,''):defaultImgName();
-  const ok=await putImg(id,file);
-  restoreRange();pushUndo();
-  document.execCommand('insertHTML',false,figHTML(id,base)+'<p><br></p>');
-  const f=ed.querySelector('figure.im[data-img="'+id+'"]');
-  if(f){await renderFig(f);openNamePop(f)}
-  changed(true);
-  if(!ok)toast('この端末に画像を保存できませんでした。ページを閉じると消えます');
+  if(insertingImage){toast('画像を準備中です。少し待ってから追加してください。');return}
+  if(!idb||!doc()){toast('端末に画像を保存できません。');return}
+  const origin=doc().id,base=(file.name&&!/^image\.(png|jpe?g|gif|webp|heic)$/i.test(file.name))?file.name.replace(/\.[^.]+$/,''):defaultImgName();
+  const id='i'+BackupV1.random(),range=saved&&ed.contains(saved.startContainer)?saved.cloneRange():null;
+  let stored=false,inserted=false;
+  insertingImage=true;
+  try{
+    const prepared=await WriterImageV1.prepare(file);
+    if(!doc()||doc().id!==origin)throw new Error('別の原稿に切り替わりました。元の原稿で画像を追加してください。');
+    if(!await putImg(id,prepared.blob))throw new Error('端末に画像を保存できませんでした。');
+    stored=true;
+    if(!doc()||doc().id!==origin||(range&&!ed.contains(range.startContainer)))throw new Error('画像の挿入先が変更されました。もう一度画像を選んでください。');
+    if(range)saved=range;
+    restoreRange();pushUndo();
+    document.execCommand('insertHTML',false,figHTML(id,base)+'<p><br></p>');
+    const f=ed.querySelector('figure.im[data-img="'+id+'"]');
+    if(!f)throw new Error('画像を原稿に挿入できませんでした。');
+    inserted=true;
+    // Persist the reference only after the image was durably saved.
+    changed(true);await renderFig(f);openNamePop(f);
+    if(prepared.notice)toast(prepared.notice,null,5000);
+  }catch(e){
+    if(stored&&!inserted){await BAK.write(idb,['imgs'],t=>t.objectStore('imgs').delete(id)).catch(()=>{});invalidateTransferImage(id)}
+    toast('画像を追加できません：'+e.message,null,7000);
+  }finally{insertingImage=false}
 }
 let pickFor=null;
 $('#fileImg').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
-  if(pickFor){const f=pickFor;pickFor=null;await putImg(f.dataset.img,file);await renderFig(f);toast('この端末にも画像を保存しました');return}
+  if(pickFor){const f=pickFor;pickFor=null;if(!f.isConnected||!ed.contains(f))return;if(!await putImg(f.dataset.img,file)){toast('画像を保存できません。既存画像と競合する場合は上書きしません。',null,7000);return}await renderFig(f);toast('この端末にも画像を保存しました');return}
   addImage(file)
 });
 function openNamePop(f){
@@ -1892,6 +2071,8 @@ $('#bDoc').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   {t:'以前の版…',on:histDlg},
   {t:'バックアップを保存',on:saveBackup},
   {t:'バックアップから読み込む…',on:backupDlg},
+  {t:'画像データを書き出す',on:saveImageTransfer},
+  {t:'画像データを読み込む…',on:()=>$('#fileImagePack').click()},
   {sep:1},
   {t:'この原稿を削除…',danger:true,on:delDlg}
 ]));
@@ -2031,6 +2212,47 @@ function backupDoc(x,assets,ids){
 const backupCompare=x=>BAK.strip(backupDoc(x),['id','created','updatedAt']);
 function backupSignature(){return BAK.canonical([S.cats,S.docs,catsMeta])}
 const getBackupImage=k=>idbGet('imgs',k).then(b=>b||memImgs.get(k));
+/* 画像のみの一括引き継ぎ：原稿とFirebaseには書き込まない。 */
+function imageRefsFromHTML(s,refs){
+  const t=document.createElement('template');t.innerHTML=String(s||'');
+  for(const f of t.content.querySelectorAll('figure.im[data-img]'))refs.push(BAK.id(f.dataset.img))
+}
+async function transferImageRefs(){
+  const refs=[],warnings=[];
+  for(const d of live())if(!d.sample)imageRefsFromHTML((openedId===d.id&&S.cur===d.id)?serial():d.html,refs);
+  const hs=await BAK.allHistory(histOpen);
+  if(hs===null)warnings.push('端末履歴を取得できませんでした。');
+  for(const h of hs||[]){try{imageRefsFromHTML(h.html,refs)}catch(e){warnings.push('参照を確認できない履歴があります。')}}
+  return {refs:ImageTransferV1.uniqueIds(refs),warnings}
+}
+function invalidateTransferImage(id){
+  if(imgURL.has(id))URL.revokeObjectURL(imgURL.get(id));
+  imgURL.delete(id);imgBlob.delete(id);memImgs.delete(id)
+}
+async function saveImageTransfer(){
+  try{await BAK.runLocked(async()=>{
+    const {refs,warnings}=await transferImageRefs();
+    const p=await ImageTransferV1.exportImages('Writer',VERSION,refs,getBackupImage,warnings);
+    if(!p.manifest.counts.images)BAK.fail('この端末に書き出せる画像がありません。');
+    if(!confirm('画像のみを保存します（'+p.manifest.counts.images+'件）。原稿本文は含まれません。\n'+BAK.exportNotice(p.manifest)))return;
+    BAK.download(p.filename,p.blob);toast('画像データを書き出しました。')
+  })}catch(e){toast('画像を書き出せません：'+e.message,null,7000)}
+}
+async function loadImageTransfer(file){
+  try{await BAK.runLocked(async()=>{
+    if(!idb)BAK.fail('端末画像保存領域を開けません。');
+    const owner=fuid,input=await ImageTransferV1.readImages(file,'Writer',VERSION);
+    const {refs,warnings}=await transferImageRefs(),p=await ImageTransferV1.plan(input,refs,k=>idbGet('imgs',k),k=>memImgs.get(k));
+    if(!confirm(ImageTransferV1.preview(p,input.warnings.concat(warnings))))return;
+    const current=new Set((await transferImageRefs()).refs);
+    if(fuid!==owner||[...p.add.keys()].some(k=>!current.has(k)))BAK.fail('準備中に参照またはアカウントが変わりました。もう一度選択してください。');
+    await ImageTransferV1.apply(idb,p);
+    for(const key of p.add.keys())invalidateTransferImage(key);
+    hydrate();renderAllSide();toast(ImageTransferV1.result(p),null,9000)
+  })}catch(e){toast('画像を読み込めません：'+e.message,null,9000)}
+}
+$('#fileImagePack').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)await loadImageTransfer(f)});
+
 async function saveBackup(){
   try{
     await doSave();if(saveErr==='local')BAK.fail('原稿を端末に保存できません。');
@@ -2114,7 +2336,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。名前はあとから画像の下を押して変えられる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['検索','左パネルの「検索」タブか⌘F。Enterで次、⇧Enterで前へ。置き換える語を入れて「置き換え」「すべて置き換え」'],['校正の印','校正で見つかった箇所に、本文で波線を引く（常に表示）。一覧で選んだ箇所は背景も付く'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','メモタブの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「Googleドキュメント用にコピー」「note用にコピー」「テキストでコピー」「PDFで書き出す…」'],['保存','原稿はこの端末の中に保存。ログインすると、ほかの端末と同期する（画像は同期せず、この端末の中だけに保存する）']];
+  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。新規画像は最大横幅1,280px・長辺1,920pxを目安に軽量化して端末保存。原稿メニューから画像だけをZIPで引き継げる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['検索','左パネルの「検索」タブか⌘F。Enterで次、⇧Enterで前へ。置き換える語を入れて「置き換え」「すべて置き換え」'],['校正の印','校正で見つかった箇所に、本文で波線を引く（常に表示）。一覧で選んだ箇所は背景も付く'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','メモタブの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「Googleドキュメント用にコピー」「note用にコピー」「テキストでコピー」「PDFで書き出す…」'],['保存','原稿はこの端末の中に保存。ログインすると、ほかの端末と同期する（画像は同期せず、この端末の中だけに保存する）']];
   dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
 }
 
