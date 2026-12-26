@@ -55,3 +55,54 @@ test('invalid/incomplete child data cannot be used as a successful version',asyn
 test('a session change before commit prevents all writes',async()=>{
  const f=fixture(),{AS,s,calls}=f;f.seed();const before=await AS.read(s,'item','parts'),t=await AS.target({parts:1,updatedAt:2},AS.parts('after',10));f.logout();await assert.rejects(AS.commit(s,'item','parts',before,t),/アカウント/);assert.equal(calls.filter(x=>x.method==='POST').length,0);
 });
+
+// Exercise the actual receiving queue and status functions with isolated inputs.
+// Browser regression below covers real IndexedDB and applyRemoteInner.
+function receiveFixture(){
+ const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i);return html.slice(i,j)};
+ const calls=[],timers=new Map(),rows=new Map([['absent',{id:'absent',remoteAt:1}],['unsent',{id:'unsent',dirty:true}]]),bad=new Set(['first']);
+ let timer=0;const el={dataset:{},setAttribute(){}},mark={dataset:{},setAttribute(){}};
+ const user={uid:'fixture'},catsMeta={dirty:false,remoteAt:0},context=vm.createContext({
+  console,CFG:{projectId:'fixture'},SYNC_COLLECTION:coll,fuid:user.uid,auth:{currentUser:user},mode:'online',now:()=>Date.now(),S:{get docs(){return [...rows.values()]}},catsMeta,
+  localPending:false,savingLocal:0,saveErr:null,pushing:false,lastSync:0,syncWait:false,
+  unsubRemote:null,pushT:0,AS:{valid:s=>{if(!s.valid())throw Error('invalid session')},read:async(s,id)=>{calls.push(id);if(bad.has(id))throw Error('receive failed');return id==='absent'?null:{id}}},
+  V:{busy:false,lock:fn=>fn()},BAK:{runLocked:{busy:false}},applyRemoteInner:async(id,r)=>{if(r)rows.set(id,{id,remoteAt:1});else rows.delete(id)},
+  applyCats:async r=>{if(r)catsMeta.remoteAt=1},document:{getElementById:()=>el},
+  setTimeout:fn=>{timers.set(++timer,fn);return timer},clearTimeout:id=>timers.delete(id)
+ });
+ vm.runInContext(between('let authGeneration=0,','function checkSession')+between('function dirtyAny(){','async function pushAll(')+between('async function syncRemote(','async function pushCats(')+between('let remoteQueue=Promise.resolve();','function startSync()')+between('function stopSync(){','/* 起動時やアプリに戻ったとき')+between('function updateSave(){','/* ---------- 以前の版')+'authKnown=true;',context);
+ const run=code=>vm.runInContext(code,context);
+ const snap=(ids,changes=ids,metadata={})=>({docs:ids.map(id=>({id,metadata:{}})),metadata,docChanges:()=>changes.map(id=>({doc:{id}}))});
+ const notify=(...args)=>{context.snapshot=snap(...args);return run('onRemote(snapshot)')};
+ return {context,run,notify,calls,rows,bad,timers,el,catsMeta,retry:async()=>{for(const [key,fn] of [...timers]){timers.delete(key);fn()}await run('remoteQueue')}};
+}
+test('receive failure keeps later changes, retries failed ID without another snapshot, and checks missing remote IDs only',async()=>{
+ const f=receiveFixture();f.rows.delete('unsent');
+ await f.notify([],[],{fromCache:true});assert.deepEqual(f.calls,[]);assert.equal(f.el.title,'最新の版を確認中…');
+ const pending=f.notify(['first','later']);assert.equal(f.el.title,'同期中…');await pending;
+ assert.deepEqual(f.calls,['first','later','absent']);assert.ok(f.rows.has('later'));assert.ok(!f.rows.has('absent'));
+ assert.equal(f.el.title,'同期に失敗（再試行します）');assert.equal(f.context.lastSync,0);
+ f.bad.clear();await f.retry();assert.equal(f.calls.at(-1),'first');assert.ok(f.rows.has('first'));assert.equal(f.el.title,'同期済み');assert.ok(f.context.lastSync>0);
+});
+test('pending or cached snapshots force authoritative replay and never remove an unsent local record',async()=>{
+ const f=receiveFixture();f.bad.clear();await f.notify(['later']);assert.ok(f.rows.has('unsent'));assert.equal(f.el.title,'端末に保存済み・同期待ち');
+ await f.notify(['later','new'],['new'],{hasPendingWrites:true});assert.ok(!f.rows.has('new'));assert.equal(f.el.title,'最新の版を確認中…');
+ await f.notify(['later','new'],[]);assert.ok(f.rows.has('new'));assert.ok(f.rows.has('unsent'));
+});
+test('receiving and queued work prevent a false synced status, canceled session cannot apply its snapshot',async()=>{
+ const f=receiveFixture();f.rows.delete('unsent');f.bad.clear();await f.notify(['later']);
+ f.run('remoteWorking=true;updateSave()');assert.equal(f.el.title,'同期中…');
+ f.run('remoteWorking=false;updateSave()');assert.equal(f.el.title,'同期済み');
+ const old=f.notify(['later','old'],['old']);assert.equal(f.el.title,'同期中…');
+ f.run('stopSync();updateSave()');await old;assert.ok(!f.rows.has('old'));assert.equal(f.el.title,'最新の版を確認中…');
+ await f.notify(['later','new'],[]);assert.ok(f.rows.has('new'));assert.equal(f.el.title,'同期済み');
+});
+
+test('Writer category receive failure does not block other documents and category conflict prevents synced status',async()=>{
+ const f=receiveFixture();f.rows.delete('unsent');f.bad.clear();f.bad.add('_cats');
+ await f.notify(['_cats','later']);assert.ok(f.rows.has('later'));assert.equal(f.el.title,'同期に失敗（再試行します）');assert.equal(f.context.lastSync,0);
+ f.bad.clear();await f.retry();assert.equal(f.calls.at(-1),'_cats');assert.equal(f.catsMeta.remoteAt,1);assert.equal(f.el.title,'同期済み');
+ f.catsMeta.conflict={remote:[]};f.run('updateSave()');assert.equal(f.el.title,'カテゴリ・表記ルールの競合を確認してください');assert.equal(f.run('syncComplete()'),false);
+ delete f.catsMeta.conflict;f.run('stopSync();updateSave()');await f.notify(['later'],[]);
+ assert.equal(f.calls.at(-1),'_cats'); // missing previously synced category ID is explicitly rechecked
+});

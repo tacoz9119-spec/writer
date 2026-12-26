@@ -14,10 +14,13 @@ base=f'http://127.0.0.1:{server.server_address[1]}'
 src=(ROOT/'index.html').read_text()
 src,n=re.subn(r'const CFG=window.WRITER_FIREBASE\|\|null;', "const CFG={projectId:'fixture'};",src)
 assert n==1
+# Accelerate only the isolated retry timer.
+assert 'const RECEIVE_RETRY=20000;' in src
+src=src.replace('const RECEIVE_RETRY=20000;', 'const RECEIVE_RETRY=300;')
 i=src.index('const BAK=BackupV1');end=src.index('</script>',i);pos=src.rfind('\n}',i,end)
 assert pos>i
 hook=r"""
-let fixture={},tick=0,calls=[],lost=false,race=false;
+let fixture={},tick=0,calls=[],lost=false,race=false,badRead=new Set(),gate=null;
 const root='projects/fixture/databases/(default)/documents/users/fixture-user/'+SYNC_COLLECTION;
 const cloneF=x=>JSON.parse(JSON.stringify(x)),response=(x,status=200)=>new Response(JSON.stringify(x),{status});
 const wire=(name,fields)=>({name,fields,updateTime:new Date(1800000000000+(++tick)*1000).toISOString()});
@@ -32,6 +35,8 @@ function fixtureStart(rows){
   if(opt.headers.Authorization!=='Bearer fixture-token')throw Error('wrong account');
   calls.push({name,method,body:opt.body?JSON.parse(opt.body):null});
   if(method==='GET'){
+   if(badRead.has(name))return response({error:{status:'UNAVAILABLE'}},503);
+   if(gate&&gate.name===name)await gate.promise;
    if(!name.startsWith(root+'/'))throw Error('wrong collection');
    if(name.endsWith('/parts'))return response({documents:Object.values(fixture).filter(v=>v.name.startsWith(name+'/'))});
    return fixture[name]?response(fixture[name]):response({},404)
@@ -45,8 +50,13 @@ function fixtureStart(rows){
   return response({});
  };
 }
+function snapshot(ids,changes=ids,meta={}){
+ const d=id=>({id,metadata:{hasPendingWrites:false}});
+ return {docs:ids.map(d),metadata:meta,docChanges:()=>changes.map(id=>({doc:d(id)}))};
+}
 window.T={
  ready:()=>idb&&S&&openedId&&authKnown,
+ flush:()=>requireSaved(),
  start:fixtureStart,cloud:()=>cloneF(fixture),calls:()=>cloneF(calls),
  rows:()=>S.docs,
  seed:()=>vaultRestore({id:'item',title:'fixture',cat:S.cats[0].id,mode:'n',html:'<p>alpha <span class="cm" data-c="c1">commented</span></p>',memos:[{id:'m1',t:'memo'}],comments:{c1:{t:'comment'}},created:now()},'item'),
@@ -58,7 +68,29 @@ window.T={
  catEdit:async name=>{S.cats[0].name=name;touchCats();await requireSaved()},
  catPush:()=>pushCats(),catState:()=>({list:S.cats,meta:catsMeta}),
  catRace:()=>{const p=root+'/_cats',r=fixture[p];const a=JSON.parse(r.fields.cats.stringValue);a[0].name='remote category';fixture[p]=wire(p,{...r.fields,cats:{stringValue:JSON.stringify(a)},updatedAt:{integerValue:String(now()+1000)}});delete fixture[p].fields.syncOp;},
- catChoose:()=>resolveCats(true)
+ catChoose:()=>resolveCats(true),
+ cloudSeed:async(id,body)=>{const s=session(),old=await AS.read(s,id,'parts');
+  const html='<p>'+body+'</p>',parts=AS.parts(html,PART),r={title:id,cat:S.cats[0].id,mode:'g',created:old?.parent.created||now(),memos:[],comments:{}};
+  const t=await AS.target(parentOf(r,parts,Math.max(now(),(old?.parent.updatedAt||0)+1)),parts);
+  if(!await AS.commit(s,id,'parts',old,t))throw Error('fixture commit failed');
+ },
+ cloudCats:async name=>{const s=session(),old=await AS.read(s,'_cats',null),list=normalizeCats(S.cats);
+  list[0]={...list[0],name,rules:[{id:'rule-one',t:'rule text'}],notation:[{id:'notation-one',ng:'NG',ok:'OK'}]};
+  const t=await AS.target({cats:JSON.stringify(list),updatedAt:Math.max(now(),(old?.parent.updatedAt||0)+1),device:'fixture'});
+  if(!await AS.commit(s,'_cats',null,old,t))throw Error('fixture category commit failed');
+ },
+ cloudDelete:id=>{for(const k of Object.keys(fixture))if(k===root+'/'+id||k.startsWith(root+'/'+id+'/'))delete fixture[k]},
+ readFail:(id,on)=>{const n=root+'/'+id;if(on)badRead.add(n);else badRead.delete(n)},
+ hold:id=>{let release;const promise=new Promise(r=>release=r);gate={name:root+'/'+id,promise,release}},
+ release:()=>{if(gate){gate.release();gate=null}},
+ notify:(ids,changes,meta)=>onRemote(snapshot(ids,changes,meta)),
+ begin:(ids,changes,meta)=>{onRemote(snapshot(ids,changes,meta));return T.status()},
+ resetReceive:()=>{stopSync();updateSave()},
+ status:()=>{updateSave();return {text:$('#saveMark').title,ready:remoteReady,pending:remotePending,working:remoteWorking,errors:[...remoteErrors.keys()],last:lastSync}},
+ trash:()=>V.trash(),
+ menu:()=>{$('#bDoc').click();const items=[...document.querySelectorAll('#menus .mlb')].map(x=>x.textContent);closeMenus();return items},
+ editId:async(id,body)=>{await requireSaved();const d={...S.docs[recIdx(id)],html:'<p>'+body+'</p>',dirty:true,updatedAt:now()};await putLocal(d);if(S.cur===id){openedId=null;showDoc(id);await requireSaved()}},
+
 };
 """
 # idbAll() seeds the CAS map; use only after operation ends, not for concurrency injection.
@@ -108,4 +140,59 @@ with sync_playwright() as p:
     signed=ev("T.owner('same')");assert not signed['locked'] and not signed['notice'],signed
     assert not errors,errors
     print('PASS: actual app conditional commit, durable pending/restart, conflict copy, missing parts and auth display')
+    c.close()
+    c=browser.new_context(service_workers='block',accept_downloads=True)
+    c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',r.request.url) else r.abort())
+    page=c.new_page();errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
+    page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
+    load();ev('T.start(null)');ev('T.flush()')
+    initial_status=ev('T.status()');assert initial_status['text']=='最新の版を確認中…',initial_status
+    menu=ev('T.menu()');assert menu[menu.index('画像データを読み込む…')+1]=='ゴミ箱…',menu
+    ev("T.cloudSeed('first','first body')");ev("T.cloudSeed('second','second body')");ev("T.cloudCats('remote rules')")
+    ev("T.readFail('_cats',true)");ev("T.readFail('first',true)");ev("T.hold('second')")
+    ev("T.notify([],[],{fromCache:true})")
+    assert not ev("T.status().ready") and not ev("T.status().last")
+    initial=ev("T.begin(['_cats','first','second'],['_cats','first','second'],{})")
+    assert initial['pending']==1 and initial['text']=='同期中…',initial
+    page.wait_for_function("T.status().working && T.status().errors.includes('first')")
+    assert ev("T.status().text")!='同期済み'
+    ev("T.release()")
+    page.wait_for_function("T.status().pending===0 && !T.status().working")
+    assert 'second body' in row('second')['html']
+    assert not any(x['id']=='first' for x in ev('T.rows()'))
+    assert set(ev("T.status().errors"))=={'_cats','first'} and not ev('T.status().last')
+    ev("T.readFail('first',false)");ev("T.readFail('_cats',false)")
+    # No further snapshot: both failed IDs must be retried automatically.
+    page.wait_for_function("T.status().text==='同期済み'",timeout=10000)
+    assert 'first body' in row('first')['html'] and ev('T.status().last')>0
+    state=ev('T.catState()');assert state['list'][0]['name']=='remote rules' and state['list'][0]['rules'][0]['t']=='rule text' and state['list'][0]['notation'][0]['ok']=='OK'
+    # A missing previously confirmed _cats never erases rules or reports synced.
+    ev("T.cloudDelete('_cats')");ev("T.resetReceive()");ev("T.notify(['first','second'],[],{})")
+    assert '_cats' in ev('T.status().errors') and ev('T.status().text')!='同期済み'
+    assert ev('T.catState()')['list']==state['list']
+    ev("T.cloudCats('remote rules')")
+    page.wait_for_function("T.status().text==='同期済み'",timeout=10000)
+    # Only authoritative snapshots trigger deletion; local history is preserved.
+    ev("T.cloudDelete('first')");ev("T.resetReceive()");ev("T.notify(['_cats','second'],[],{fromCache:true})")
+    assert 'first body' in row('first')['html']
+    ev("T.notify(['_cats','second'],[],{hasPendingWrites:true})")
+    assert 'first body' in row('first')['html']
+    ev("T.notify(['_cats','second'],[],{})")
+    assert not any(x['id']=='first' for x in ev('T.rows()'))
+    assert any(x['doc']=='first' and 'first body' in x['body']['html'] for x in ev('T.trash()'))
+    # A stale absent ID is read from server again, not blindly removed.
+    ev("T.cloudSeed('first','recreated')");ev("T.notify(['_cats','first','second'],['first'],{})")
+    ev("T.resetReceive()");ev("T.notify(['_cats','second'],[],{})")
+    assert 'recreated' in row('first')['html']
+    ev("T.editId('first','unsent edit')");ev("T.cloudDelete('first')");ev("T.resetReceive()");ev("T.notify(['_cats','second'],[],{})")
+    assert any('unsent edit' in x['html'] and '競合版' in x['title'] for x in ev('T.rows()'))
+    assert not any(x['id']=='first' for x in ev('T.rows()'))
+    # Cache-only changes force authoritative replay, even with empty docChanges.
+    ev("T.cloudSeed('third','offline update')");ev("T.notify(['_cats','second','third'],['third'],{fromCache:true})")
+    assert not any(x['id']=='third' for x in ev('T.rows()'))
+    ev("T.notify(['_cats','second','third'],[],{})")
+    assert 'offline update' in row('third')['html']
+    assert not errors,errors
+    print('PASS: receive queue, independent retries for categories and documents, missing category preservation, authoritative deletion, conflicts, cache/pending isolation and menu order')
     c.close();browser.close()
