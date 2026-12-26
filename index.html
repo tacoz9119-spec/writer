@@ -743,14 +743,26 @@ function formatInfo(a){
   if(gif&&a.length>=10){sourceWidth=d.getUint16(6,true);sourceHeight=d.getUint16(8,true)}
   return {png,webp,gif,jpeg,animated,malformed,sourceWidth,sourceHeight};
 }
-function loadImage(file){
+function imageFromURL(url,revoke=false){
   return new Promise((resolve,reject)=>{
-    const url=URL.createObjectURL(file),img=new Image();
-    const stop=()=>{URL.revokeObjectURL(url);img.onload=null;img.onerror=null};
+    const img=new Image();
+    const stop=()=>{if(revoke)URL.revokeObjectURL(url);img.onload=null;img.onerror=null};
     img.onload=()=>{stop();resolve(img)};
-    img.onerror=()=>{stop();reject(new Error('この端末で画像を読み込めません。JPEGまたはPNGの軽量版を選んでください。'))};
+    img.onerror=()=>{stop();reject(new Error('画像の読み込みに失敗しました。'))};
     img.src=url
   })
+}
+async function loadImage(file){
+  // WebKit may reject object URLs for canvas-generated or recently selected
+  // files. Keep the fallback local and bounded; never fetch external media.
+  try{return await imageFromURL(URL.createObjectURL(file),true)}catch(e){}
+  if(file.size<=16*1024*1024){
+    try{
+      const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(file)});
+      if(typeof data==='string'&&data.startsWith('data:image/'))return await imageFromURL(data)
+    }catch(e){}
+  }
+  fail('この端末で画像を読み込めません。JPEGまたはPNGの軽量版を選んでください。')
 }
 function encode(canvas,type,quality){
   return new Promise((resolve,reject)=>{

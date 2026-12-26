@@ -62,7 +62,7 @@ with sync_playwright() as p:
         else:
             c=browser.new_context(service_workers='block',accept_downloads=True)
         # All cross-origin requests AND actual Firebase scripts are blocked.
-        c.route('**/*',lambda route:route.continue_() if route.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',route.request.url) else route.abort())
+        c.route('**/*',lambda route:route.continue_() if (route.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',route.request.url)) or route.request.url.startswith('blob:'+base+'/') or route.request.url.startswith('data:') else route.abort())
         page=c.new_page();errors=[];dialogs=[];control={'cancel':False}
         page.on('pageerror',lambda e:errors.append(str(e)))
         def dialog(d):
@@ -153,10 +153,10 @@ with sync_playwright() as p:
             c,page,errors,dialogs,control=fresh()
             r=page.evaluate('''async()=>{
                 const src=await __fixturePNG("rgba(20,30,40,0.5)",2400,1800);
-                const p=await WriterImageV1.prepare(src);
+                const p=await WriterImageV1.prepare(src).catch(e=>{throw Error("resize large: "+e.message)});
                 const small=await __fixturePNG("red",100,50);
-                const q=await WriterImageV1.prepare(small);
-                let b=await __test.addNew(new File([src],"test.png",{type:"image/png"}));
+                const q=await WriterImageV1.prepare(small).catch(e=>{throw Error("resize small: "+e.message)});
+                let b=await __test.addNew(new File([await src.arrayBuffer()],"test.png",{type:"image/png"}));
                 return {dims:[p.width,p.height],format:p.blob.type,small:[q.width,q.height,q.blob.size,small.size],inserted:b}
             }''')
             assert r['dims']==[1280,960] and r['format']=='image/png' and r['small']==[100,50,r['small'][3],r['small'][3]],r
