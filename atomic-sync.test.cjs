@@ -64,7 +64,7 @@ function receiveFixture(){
  let timer=0;const el={dataset:{},setAttribute(){}},mark={dataset:{},setAttribute(){}};
  const storage=new Map();let clock=1800000000000;
  const user={uid:'fixture'},catsMeta={dirty:false,remoteAt:0},context=vm.createContext({
-  console,Date:{now:()=>++clock},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},paintSyncDetails(){},schedulePush(){},CFG:{projectId:'fixture'},SYNC_COLLECTION:coll,fuid:user.uid,auth:{currentUser:user},mode:'online',now:()=>Date.now(),S:{get docs(){return [...rows.values()]}},catsMeta,
+  console,Date:{now:()=>++clock},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},paintSyncDetails(){},schedulePush(){},ownerBinding:{matches:()=>true},CFG:{projectId:'fixture'},SYNC_COLLECTION:coll,fuid:user.uid,auth:{currentUser:user},mode:'online',now:()=>Date.now(),S:{get docs(){return [...rows.values()]}},catsMeta,
   localPending:false,savingLocal:0,saveErr:null,pushing:false,lastSync:0,syncWait:false,
   unsubRemote:null,pushT:0,AS:{valid:s=>{if(!s.valid())throw Error('invalid session')},read:async(s,id)=>{calls.push(id);if(bad.has(id))throw Error('receive failed');return id==='absent'?null:{id}}},
   V:{busy:false,lock:fn=>fn()},BAK:{runLocked:{busy:false}},applyRemoteInner:async(id,r)=>{if(r)rows.set(id,{id,remoteAt:1});else rows.delete(id)},
