@@ -27,12 +27,12 @@
     },
     {
       "component": "HistoryV2",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "repository": "tacoz9119-spec/writing-app-common",
-      "commit": "83c22922b4761dd90d0ba1170e49c5caddc46973",
-      "sourcePath": "modules/history-v2/1.0.0/history-v2.js",
-      "sha256": "3df9316f85c13f030d8756b85dfcb31ac6019635e370b937dd1191a62393b5b9",
-      "embeddedSha256": "3df9316f85c13f030d8756b85dfcb31ac6019635e370b937dd1191a62393b5b9",
+      "commit": "bb664400d99d919e8fe8b829ce5bb8617ebe086a",
+      "sourcePath": "modules/history-v2/1.0.1/history-v2.js",
+      "sha256": "61a375c400d7dc4f3a7f9a1b14677f8279551073c9fd074829cb402b15763c1f",
+      "embeddedSha256": "61a375c400d7dc4f3a7f9a1b14677f8279551073c9fd074829cb402b15763c1f",
       "embeddedPath": "index.html",
       "mode": "embedded"
     }
