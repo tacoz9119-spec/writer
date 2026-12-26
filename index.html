@@ -590,7 +590,30 @@ async function assetPlan(app,ids,input,get,warnings){
   return {map,add,missing}
 }
 async function collectAssets(ids,get,warnings){const out={};let missing=0;for(const key of [...new Set(ids)]){id(key);const blob=await get(key);if(blob instanceof Blob)out[key]=blob;else missing++}if(missing)warnings.push('端末に画像がない参照 '+missing+'件。');return out}
-function safeHTML(s,assetMap,ids){
+/* Writer HTML uses inline formatting created by contenteditable (especially Safari).
+   ZIP export keeps the original style string as inert JSON. Restore reconstructs only
+   the allowed formatting declarations using the detached element's CSSOM. Never apply
+   an arbitrary imported style string or allow URL/variable-dependent CSS. */
+const INLINE_STYLE_PROPS=new Set(('font font-family font-size font-weight font-style font-variant font-variant-caps font-variant-ligatures font-variant-numeric font-variant-east-asian font-stretch font-kerning font-optical-sizing font-feature-settings font-variation-settings color background-color line-height letter-spacing word-spacing text-align text-align-last text-decoration text-decoration-line text-decoration-style text-decoration-color text-decoration-thickness text-underline-offset text-indent text-transform white-space white-space-collapse text-wrap text-wrap-mode text-wrap-style overflow-wrap word-wrap word-break vertical-align direction list-style-type list-style-position orphans widows margin margin-top margin-bottom margin-left margin-right margin-block margin-block-start margin-block-end margin-inline margin-inline-start margin-inline-end padding padding-top padding-bottom padding-left padding-right padding-block padding-block-start padding-block-end padding-inline padding-inline-start padding-inline-end border border-width border-style border-color border-top border-top-width border-top-style border-top-color border-right border-right-width border-right-style border-right-color border-bottom border-bottom-width border-bottom-style border-bottom-color border-left border-left-width border-left-style border-left-color border-collapse border-spacing -webkit-text-fill-color -webkit-text-stroke-color -webkit-text-stroke-width -webkit-text-size-adjust -webkit-font-smoothing').split(' '));
+const INLINE_STYLE_FUNCTIONS=new Set('rgb rgba hsl hsla hwb lab lch oklab oklch color color-mix calc min max clamp round mod rem light-dark'.split(' '));
+function safeInlineStyle(el,report){
+  const original=el.getAttribute('style')||'', css=el.style, output=document.createElement('span').style;
+  let omitted=false;
+  if(original.trim()&&!css.length)omitted=true;
+  for(const match of original.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/(?:^|;)\s*([-a-zA-Z0-9_]+)\s*:/g)){
+    if(!css.getPropertyValue(match[1].toLowerCase()))omitted=true;
+  }
+  for(let i=0;i<css.length;i++){
+    const name=css.item(i), value=css.getPropertyValue(name);
+    const calls=[...value.matchAll(/([a-zA-Z_-][a-zA-Z0-9_-]*)\s*\(/g)].map(m=>m[1].toLowerCase());
+    if(!INLINE_STYLE_PROPS.has(name)||/[\\\u0000-\u001f\u007f]/.test(value)||calls.some(n=>!INLINE_STYLE_FUNCTIONS.has(n))){omitted=true;continue}
+    output.setProperty(name,value,css.getPropertyPriority(name));
+    if(!output.getPropertyValue(name))omitted=true;
+  }
+  if(omitted&&report)report.count=(report.count||0)+1;
+  return output.cssText;
+}
+function safeHTML(s,assetMap,ids,options={}){
   const t=document.createElement('template');t.innerHTML=str(s,'HTML');
   const tags=new Set('P H1 H2 H3 H4 H5 H6 UL OL LI B STRONG I EM S STRIKE DEL U BLOCKQUOTE HR A TABLE THEAD TBODY TFOOT TR TD TH BR SPAN DIV FIGURE SUB SUP CODE PRE'.split(' '));
   for(const el of t.content.querySelectorAll('*')){
@@ -606,7 +629,12 @@ function safeHTML(s,assetMap,ids){
       if(n==='data-name'&&el.tagName==='FIGURE')continue;
       if(n==='data-c'&&el.tagName==='SPAN'){id(v);continue}
       if(['colspan','rowspan','start'].includes(n)&&/^[0-9]{1,3}$/.test(v))continue;
-      if(n==='style'&&/^(?:(?:text-align|font-weight|font-style|text-decoration)\s*:\s*(?:left|right|center|justify|bold|normal|italic|underline|line-through|[1-9]00)\s*;?\s*)+$/i.test(v))continue;
+      if(n==='style'){
+        if(options.preserveStyle)continue; // ZIP data is inert; do not discard original CSS during backup.
+        const css=safeInlineStyle(el,options.styleReport);
+        if(css)el.setAttribute('style',css);else el.removeAttribute('style');
+        continue
+      }
       fail('原稿に未対応または安全でないHTML属性があります：'+n)
     }
     if(el.tagName==='FIGURE'&&(!el.classList.contains('im')||!el.hasAttribute('data-img')||el.childNodes.length))fail('画像参照の形式が不正です。');
@@ -769,7 +797,7 @@ g.WriterImageV1={prepare,dimensions,formatInfo,MAX_WIDTH,MAX_EDGE,TARGET};
 </script>
 <script>
 {
-const VERSION='1.36.0';
+const VERSION='1.36.1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2201,13 +2229,13 @@ function exportGoogle(){
 /* 共通バックアップ v1：原稿、カテゴリ、端末画像 */
 const BAK=BackupV1;
 function backupCat(x){BAK.id(x.id);BAK.str(x.name,'カテゴリ名');BAK.unique(x.rules||[],'決まりごと').forEach(y=>BAK.str(y.t,'決まりごと'));BAK.unique(x.notation||[],'表記ルール').forEach(y=>{BAK.str(y.ng,'表記');BAK.str(y.ok,'表記')});return {...BAK.clone(x),name:x.name||'カテゴリ',mode:x.mode||'g',rules:x.rules||[],notation:x.notation||[]}}
-function backupDoc(x,assets,ids){
+function backupDoc(x,assets,ids,options){
   BAK.id(x.id);if(typeof x.html!=='string')BAK.fail('原稿のHTMLが不正です。');
   if(x.cat)BAK.id(x.cat);
   if(x.comments!=null&&!BAK.obj(x.comments))BAK.fail('コメントが不正です。');
   BAK.unique(x.memos||[],'メモ').forEach(y=>BAK.str(y.t,'メモ'));for(const key of Object.keys(x.comments||{})){BAK.id(key);if(!BAK.obj(x.comments[key]))BAK.fail('コメントが不正です。');BAK.str(x.comments[key].t,'コメント')}
   const mode=x.mode||'g';if(!['g','n'].includes(mode))BAK.fail('原稿モードが不正です。');
-  return {id:x.id,cat:x.cat,mode,title:BAK.str(x.title,'タイトル'),html:BAK.safeHTML(x.html,assets,ids),memos:x.memos||[],comments:x.comments||{},created:Number.isFinite(x.created)?x.created:now(),updatedAt:Number.isFinite(x.updatedAt)?x.updatedAt:now()}
+  return {id:x.id,cat:x.cat,mode,title:BAK.str(x.title,'タイトル'),html:BAK.safeHTML(x.html,assets,ids,options),memos:x.memos||[],comments:x.comments||{},created:Number.isFinite(x.created)?x.created:now(),updatedAt:Number.isFinite(x.updatedAt)?x.updatedAt:now()}
 }
 const backupCompare=x=>BAK.strip(backupDoc(x),['id','created','updatedAt']);
 function backupSignature(){return BAK.canonical([S.cats,S.docs,catsMeta])}
@@ -2258,8 +2286,8 @@ async function saveBackup(){
     await doSave();if(saveErr==='local')BAK.fail('原稿を端末に保存できません。');
     const warnings=[],hs=await BAK.allHistory(histOpen),ids=[];
     if(hs===null)warnings.push('端末履歴を取得できませんでした。');
-    const docs=live().filter(x=>!x.sample).map(x=>backupDoc(x,null,ids));
-    for(const h of hs||[])BAK.safeHTML(h.html||'',null,ids);
+    const docs=live().filter(x=>!x.sample).map(x=>backupDoc(x,null,ids,{preserveStyle:true}));
+    for(const h of hs||[])BAK.safeHTML(h.html||'',null,ids,{preserveStyle:true});
     const assets=await BAK.collectAssets(ids,getBackupImage,warnings),data={app:'Writer',version:VERSION,cats:S.cats.map(backupCat),docs};
     const pack=await BAK.pack('Writer',VERSION,data,hs||[],assets,warnings,{documents:true,categories:true,history:'端末のみ',images:'端末のみ',settings:'端末固有設定は対象外'});
     if(confirm(BAK.exportNotice(pack.manifest)))BAK.download(BAK.filename('Writer'),pack.blob);
@@ -2277,7 +2305,7 @@ $('#fileBk').addEventListener('change',async e=>{const f=e.target.files[0];e.tar
 async function restoreBackup(file){
   try{
     await BAK.runLocked(async()=>{
-      const input=await BAK.read(file,'Writer',[],VERSION),data=input.data,warnings=input.warnings,ids=[];
+      const input=await BAK.read(file,'Writer',[],VERSION),data=input.data,warnings=input.warnings,ids=[],styleReport={count:0};
       await doSave();if(!idb||saveErr==='local')BAK.fail('端末保存領域を利用できません。');
       const before=backupSignature(),owner=fuid;
       const cs=BAK.unique(data.cats||[],'カテゴリ').map(backupCat),cp=await BAK.plan('Writer','category',cs,S.cats.map(backupCat),x=>BAK.strip(x,['id']),x=>{x.name+='（バックアップ）'});
@@ -2286,7 +2314,7 @@ async function restoreBackup(file){
         if(!BAK.obj(x))BAK.fail('原稿が不正です。');
         if(x.deleted){warnings.push('旧形式の削除済み原稿を省略しました。');continue}
         let y=BAK.clone(x);if(!y.id&&input.legacy)y.id='legacy-'+(await BAK.hash(BAK.canonical(y))).slice(0,32);
-        y=backupDoc(y,null,ids);
+        y=backupDoc(y,null,ids,{styleReport});
         if(y.cat&&cp.mapping.has(y.cat))y.cat=cp.mapping.get(y.cat);
         else if(!y.cat&&input.legacy)y.cat=S.cats[0].id;
         else if(input.legacy&&!y.cat)y.cat=S.cats[0].id;
@@ -2294,7 +2322,8 @@ async function restoreBackup(file){
         else if(input.legacy){warnings.push('旧JSONのカテゴリ参照がないため、先頭カテゴリに追加します。');y.cat=S.cats[0].id;}else BAK.fail('原稿のカテゴリ参照が不正です。');
         incoming.push(y)
       }
-      BAK.unique(incoming,'原稿');for(const h of input.history)BAK.safeHTML(h.html||'',null,ids);
+      BAK.unique(incoming,'原稿');for(const h of input.history)BAK.safeHTML(h.html||'',null,ids,{styleReport});
+      if(styleReport.count)warnings.push('安全性・互換性のため、復元する原稿や履歴の未対応CSSを '+styleReport.count+'か所で除外します。本文と元のバックアップは保持されます。');
       const ap=await BAK.assetPlan('Writer',ids,input.assets,getBackupImage,warnings);
       incoming=incoming.map(x=>backupDoc(x,ap.map));
       const p=await BAK.plan('Writer','document',incoming,S.docs,backupCompare,x=>{x.title+='（バックアップ）'});
