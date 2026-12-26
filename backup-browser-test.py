@@ -50,7 +50,7 @@ window.__test={ready:()=>idb&&curId&&recs.size,snapshot:()=>[...recs.values()].f
 """
 instrumented=src[:pos]+common+hook+src[pos:]
 with sync_playwright() as p:
-    browser=getattr(p,os.environ.get('TEST_BROWSER','chromium')).launch(headless=True)
+    browser=getattr(p,os.environ.get('TEST_BROWSER','chromium')).launch(headless=True, **({"executable_path":os.environ["TEST_EXECUTABLE"]} if os.environ.get("TEST_EXECUTABLE") else {}))
     def fresh():
         c=browser.new_context(service_workers='block',accept_downloads=True)
         # All cross-origin requests AND actual Firebase scripts are blocked.
