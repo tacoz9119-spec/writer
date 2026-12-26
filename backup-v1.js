@@ -158,7 +158,34 @@ async function assetPlan(app,ids,input,get,warnings){
   return {map,add,missing}
 }
 async function collectAssets(ids,get,warnings){const out={};let missing=0;for(const key of [...new Set(ids)]){id(key);const blob=await get(key);if(blob instanceof Blob)out[key]=blob;else missing++}if(missing)warnings.push('端末に画像がない参照 '+missing+'件。');return out}
-function safeHTML(s,assetMap,ids){
+/* Writer HTML uses inline formatting created by contenteditable (especially Safari).
+   ZIP export keeps the original style string as inert JSON. Restore reconstructs only
+   the allowed formatting declarations using the detached element's CSSOM. Never apply
+   an arbitrary imported style string or allow URL/variable-dependent CSS. */
+const INLINE_STYLE_PROPS=new Set(('font font-family font-size font-weight font-style font-variant font-variant-caps font-variant-ligatures font-variant-numeric font-variant-east-asian font-stretch font-kerning font-optical-sizing font-feature-settings font-variation-settings color background-color line-height letter-spacing word-spacing text-align text-align-last text-decoration text-decoration-line text-decoration-style text-decoration-color text-decoration-thickness text-underline-offset text-indent text-transform white-space white-space-collapse white-space-trim text-wrap text-wrap-mode text-wrap-style overflow-wrap word-wrap word-break vertical-align direction list-style-type list-style-position orphans widows margin margin-top margin-bottom margin-left margin-right margin-block margin-block-start margin-block-end margin-inline margin-inline-start margin-inline-end padding padding-top padding-bottom padding-left padding-right padding-block padding-block-start padding-block-end padding-inline padding-inline-start padding-inline-end border border-width border-style border-color border-top border-top-width border-top-style border-top-color border-right border-right-width border-right-style border-right-color border-bottom border-bottom-width border-bottom-style border-bottom-color border-left border-left-width border-left-style border-left-color border-collapse border-spacing -webkit-text-fill-color -webkit-text-stroke-color -webkit-text-stroke-width -webkit-text-size-adjust -webkit-font-smoothing').split(' '));
+const INLINE_STYLE_FUNCTIONS=new Set('rgb rgba hsl hsla hwb lab lch oklab oklch color color-mix calc min max clamp round mod rem light-dark'.split(' '));
+function safeInlineStyle(el,report){
+  const original=el.getAttribute('style')||'', css=el.style, output=document.createElement('span').style;
+  let omitted=false;
+  if(original.trim()&&!css.length)omitted=true;
+  for(const match of original.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/(?:^|;)\s*([-a-zA-Z0-9_]+)\s*:/g)){
+    if(!css.getPropertyValue(match[1].toLowerCase()))omitted=true;
+  }
+  for(let i=0;i<css.length;i++){
+    const name=css.item(i), value=css.getPropertyValue(name);
+    const calls=[...value.matchAll(/([a-zA-Z_-][a-zA-Z0-9_-]*)\s*\(/g)].map(m=>m[1].toLowerCase());
+    if(!INLINE_STYLE_PROPS.has(name)||/[\\\u0000-\u001f\u007f]/.test(value)||calls.some(n=>!INLINE_STYLE_FUNCTIONS.has(n))){omitted=true;continue}
+    output.setProperty(name,value,css.getPropertyPriority(name));
+    if(!output.getPropertyValue(name))omitted=true;
+  }
+  // WebKit and Chromium enumerate different white-space longhands. Reapply the
+  // parsed shorthand when it is a plain CSS keyword sequence (never a function).
+  const ws=css.getPropertyValue('white-space');
+  if(ws&&/^[a-z-]+(?:\s+[a-z-]+)*$/i.test(ws))output.setProperty('white-space',ws,css.getPropertyPriority('white-space'));
+  if(omitted&&report)report.count=(report.count||0)+1;
+  return output.cssText;
+}
+function safeHTML(s,assetMap,ids,options={}){
   const t=document.createElement('template');t.innerHTML=str(s,'HTML');
   const tags=new Set('P H1 H2 H3 H4 H5 H6 UL OL LI B STRONG I EM S STRIKE DEL U BLOCKQUOTE HR A TABLE THEAD TBODY TFOOT TR TD TH BR SPAN DIV FIGURE SUB SUP CODE PRE'.split(' '));
   for(const el of t.content.querySelectorAll('*')){
@@ -174,7 +201,12 @@ function safeHTML(s,assetMap,ids){
       if(n==='data-name'&&el.tagName==='FIGURE')continue;
       if(n==='data-c'&&el.tagName==='SPAN'){id(v);continue}
       if(['colspan','rowspan','start'].includes(n)&&/^[0-9]{1,3}$/.test(v))continue;
-      if(n==='style'&&/^(?:(?:text-align|font-weight|font-style|text-decoration)\s*:\s*(?:left|right|center|justify|bold|normal|italic|underline|line-through|[1-9]00)\s*;?\s*)+$/i.test(v))continue;
+      if(n==='style'){
+        if(options.preserveStyle)continue; // ZIP data is inert; do not discard original CSS during backup.
+        const css=safeInlineStyle(el,options.styleReport);
+        if(css)el.setAttribute('style',css);else el.removeAttribute('style');
+        continue
+      }
       fail('原稿に未対応または安全でないHTML属性があります：'+n)
     }
     if(el.tagName==='FIGURE'&&(!el.classList.contains('im')||!el.hasAttribute('data-img')||el.childNodes.length))fail('画像参照の形式が不正です。');

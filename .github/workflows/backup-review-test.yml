@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - codex/backup-v1-20261226
+      - codex/writer-style-hotfix-20261226
 permissions:
   contents: read
 jobs:
@@ -15,10 +16,15 @@ jobs:
           persist-credentials: false
       - name: Pure tests
         run: node --test ./*-v1.test.cjs
-      - name: Install isolated test browser
+      - name: Install isolated test browsers
         run: |
           python3 -m venv .testvenv
           .testvenv/bin/pip install playwright==1.66.1
-          .testvenv/bin/python -m playwright install --with-deps chromium
+          .testvenv/bin/python -m playwright install --with-deps chromium webkit
       - name: Browser smoke test (no Firebase, synthetic fixtures)
-        run: .testvenv/bin/python backup-browser-test.py "${GITHUB_REPOSITORY##*/}"
+        run: .testvenv/bin/python backup-browser-test.py writer
+      - name: WebKit style regression (no Firebase, synthetic fixtures)
+        env:
+          TEST_BROWSER: webkit
+          WRITER_STYLE_ONLY: "1"
+        run: .testvenv/bin/python backup-browser-test.py writer
