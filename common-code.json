@@ -13,6 +13,28 @@
       "localPath": "image-transfer-v1.js",
       "embeddedPath": "index.html",
       "testPath": "image-transfer-v1.test.cjs"
+    },
+    {
+      "component": "AtomicSyncV1",
+      "version": "1.0.0",
+      "repository": "tacoz9119-spec/writing-app-common",
+      "commit": "83c22922b4761dd90d0ba1170e49c5caddc46973",
+      "sourcePath": "modules/atomic-sync-v1/1.0.0/atomic-sync-v1.js",
+      "sha256": "55037d5a040942a253764a27ab83461cee5bad670e630a034e32153371e609ca",
+      "embeddedSha256": "55037d5a040942a253764a27ab83461cee5bad670e630a034e32153371e609ca",
+      "embeddedPath": "index.html",
+      "mode": "embedded"
+    },
+    {
+      "component": "HistoryV2",
+      "version": "1.0.0",
+      "repository": "tacoz9119-spec/writing-app-common",
+      "commit": "83c22922b4761dd90d0ba1170e49c5caddc46973",
+      "sourcePath": "modules/history-v2/1.0.0/history-v2.js",
+      "sha256": "3df9316f85c13f030d8756b85dfcb31ac6019635e370b937dd1191a62393b5b9",
+      "embeddedSha256": "3df9316f85c13f030d8756b85dfcb31ac6019635e370b937dd1191a62393b5b9",
+      "embeddedPath": "index.html",
+      "mode": "embedded"
     }
   ]
 }
