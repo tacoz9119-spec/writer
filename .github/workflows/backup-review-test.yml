@@ -1,0 +1,24 @@
+name: Isolated backup review test
+on:
+  push:
+    branches:
+      - codex/backup-v1-20261226
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Pure tests
+        run: node --test ./*-v1.test.cjs
+      - name: Install isolated test browser
+        run: |
+          python3 -m venv .testvenv
+          .testvenv/bin/pip install playwright==1.66.1
+          .testvenv/bin/python -m playwright install --with-deps chromium
+      - name: Browser smoke test (no Firebase, synthetic fixtures)
+        run: .testvenv/bin/python backup-browser-test.py "${GITHUB_REPOSITORY##*/}"
