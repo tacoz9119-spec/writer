@@ -200,7 +200,8 @@ with sync_playwright() as p:
     ev('T.openDetails()')
     assert page.locator('#sync-last').is_visible() and re.match(r'\d{4}/\d{2}/\d{2} \d{2}:\d{2}',page.locator('#sync-last').inner_text())
     assert page.locator('#sync-pending').inner_text().startswith('0件') and page.locator('#sync-receive').inner_text()=='0件'
-    assert '画像ファイル・履歴・ゴミ箱はこの端末のみ' in page.locator('#sync-details-list + p').inner_text()
+    scope_text=page.locator('#sync-details-list + p').inner_text()
+    assert '同期対象：原稿・カテゴリ・表記ルール・画像の参照情報' in scope_text and '端末のみ：画像ファイル・履歴・ゴミ箱' in scope_text
     n=ev('T.listenCount()');posts=sum(x['method']=='POST' for x in ev('T.calls()'))
     page.locator('#sync-detail-now').click();page.wait_for_function(f'T.listenCount()>{n}')
     assert not ev('T.status().ready') and ev('T.status().last')==stamp
