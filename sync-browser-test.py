@@ -1,6 +1,6 @@
 """Exercise the actual application functions with IndexedDB and an isolated
 Firestore REST fixture. No real Firebase, personal data or login."""
-import os,sys,re,http.server,socketserver,threading
+import os,sys,re,json,http.server,socketserver,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 APP=sys.argv[1]
@@ -91,6 +91,20 @@ window.T={
  menu:()=>{$('#bDoc').click();const items=[...document.querySelectorAll('#menus .mlb')].map(x=>x.textContent);closeMenus();return items},
  editId:async(id,body)=>{await requireSaved();const d={...S.docs[recIdx(id)],html:'<p>'+body+'</p>',dirty:true,updatedAt:now()};await putLocal(d);if(S.cur===id){openedId=null;showDoc(id);await requireSaved()}},
 
+ failRescue:async()=>{
+  await requireSaved();
+  const other={...doc(),title:'another tab'};await tx('docs','readwrite',s=>s.put(other));
+  titleEd.textContent='未保存の題名';ed.innerHTML='<p>未保存の本文 <span class="cm" data-c="c1">コメント</span></p>'+figHTML('image-fixture','写真');
+  doc().memos=[{id:'m1',t:'未保存メモ'}];doc().comments={c1:{t:'未保存コメント'}};
+  S.cats[0].notation=[{id:'notation-one',ng:'NG',ok:'OK'}];touchCats();save();
+  await doSave();
+  titleEd.textContent='最新版の題名';ed.querySelector('p').firstChild.textContent='最新版の本文 ';
+  return {pending:localPending,error:saveErr};
+ },
+ rawDocs:()=>tx('docs','readonly',s=>s.getAll()),
+ rescue:()=>rescueLocal(),importRescue:raw=>restoreBackup(raw),
+ imageCount:()=>tx('imgs','readonly',s=>s.count()),
+
 };
 """
 # idbAll() seeds the CAS map; use only after operation ends, not for concurrency injection.
@@ -148,7 +162,7 @@ with sync_playwright() as p:
     page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
     load();ev('T.start(null)');ev('T.flush()')
     initial_status=ev('T.status()');assert initial_status['text']=='最新の版を確認中…',initial_status
-    menu=ev('T.menu()');assert menu[menu.index('画像データを読み込む…')+1]=='ゴミ箱…',menu
+    menu=ev('T.menu()');assert menu[menu.index('画像データを読み込む…')+1:menu.index('画像データを読み込む…')+3]==['ゴミ箱…','編集中の原稿を緊急退避'],menu
     ev("T.cloudSeed('first','first body')");ev("T.cloudSeed('second','second body')");ev("T.cloudCats('remote rules')")
     ev("T.readFail('_cats',true)");ev("T.readFail('first',true)");ev("T.hold('second')")
     ev("T.notify([],[],{fromCache:true})")
@@ -195,4 +209,46 @@ with sync_playwright() as p:
     assert 'offline update' in row('third')['html']
     assert not errors,errors
     print('PASS: receive queue, independent retries for categories and documents, missing category preservation, authoritative deletion, conflicts, cache/pending isolation and menu order')
+    c.close()
+    c=browser.new_context(service_workers='block',accept_downloads=True)
+    c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',r.request.url) else r.abort())
+    page=c.new_page();errors=[];dialogs=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
+    page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
+    load();ev('T.start(null)');ev('T.seed()')
+    assert not page.locator('#rescueNotice').is_visible()
+    assert ev('T.failRescue()')=={'pending':True,'error':'local'}
+    assert page.locator('#rescueNotice').is_visible()
+    old=ev('T.rows()');durable=ev('T.rawDocs()');calls=ev('T.calls()');cats=ev('T.catState()')
+    ev("T.owner('wrong')");ev('T.rescue()')
+    assert not dialogs and not page.locator('#rescueNotice').is_visible()
+    ev("T.owner('same')")
+    with page.expect_download(timeout=15000) as dl:page.locator('#rescueNow').click()
+    assert dl.value.suggested_filename.startswith('Writer-編集中データ退避-') and dl.value.suggested_filename.endswith('.json')
+    raw=Path(dl.value.path()).read_text();data=json.loads(raw)
+    assert data['app']=='Writer' and data['emergency'] is True
+    rescued=next(x for x in data['docs'] if x['id']=='item')
+    assert rescued['title']=='最新版の題名' and '最新版の本文' in rescued['html'] and 'image-fixture' in rescued['html'],rescued
+    assert rescued['memos']==[{'id':'m1','t':'未保存メモ'}] and rescued['comments']['c1']['t']=='未保存コメント'
+    assert data['cats'][0]['notation'][0]['ok']=='OK' and '画像実体' in dialogs[-1]
+    assert ev('T.rows()')==old and ev('T.rawDocs()')==durable and ev('T.calls()')==calls and ev('T.catState()')==cats
+    assert ev('T.status().text')=='端末に保存できません' and not errors,errors
+    c.close()
+    c=browser.new_context(service_workers='block',accept_downloads=True)
+    c.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') and not re.search(r'firebase(?:-config)?\.js',r.request.url) else r.abort())
+    page=c.new_page();errors=[];dialogs=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
+    page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
+    load();ev('T.start(null)');ev('T.seed()')
+    ev('raw=>T.importRescue(raw)',raw)
+    page.wait_for_function("T.rows().some(d=>d.title.includes('最新版の題名'))")
+    assert 'alpha' in row()['html']
+    restored=next(x for x in ev('T.rows()') if x['id']!='item' and '最新版の題名' in x['title'])
+    assert '最新版の本文' in restored['html'] and '写真' in restored['html'] and 'data-img="image-fixture"' not in restored['html']
+    assert restored['memos']==rescued['memos'] and restored['comments']==rescued['comments'] and ev('T.imageCount()')==0
+    assert any(c['id']==restored['cat'] and c['notation'][0]['ok']=='OK' for c in ev('T.catState().list'))
+    assert not errors,errors
+    print('PASS: emergency JSON from latest DOM after CAS failure, categories, notes/comments, safe missing image remap, additive recovery and owner lock')
     c.close();browser.close()
