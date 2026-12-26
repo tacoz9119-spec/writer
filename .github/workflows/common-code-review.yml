@@ -1,0 +1,37 @@
+name: Pinned common code review
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - image-transfer-v1.js
+      - image-transfer-v1.test.cjs
+      - backup-v1.js
+      - common-code.json
+      - common-code-check.cjs
+      - .github/workflows/common-code-review.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - index.html
+      - image-transfer-v1.js
+      - image-transfer-v1.test.cjs
+      - backup-v1.js
+      - common-code.json
+      - common-code-check.cjs
+      - .github/workflows/common-code-review.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify pinned source and embedded copy
+        run: node common-code-check.cjs
+      - name: Test the actual app backup codec
+        run: node --test image-transfer-v1.test.cjs

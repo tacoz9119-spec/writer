@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "modules": [
+    {
+      "component": "ImageTransferV1",
+      "version": "1.0.0",
+      "repository": "tacoz9119-spec/writing-app-common",
+      "commit": "bbac0acba5bf4e40f107b6d4afb2fdc407939b78",
+      "sourcePath": "modules/image-transfer-v1/1.0.0/image-transfer-v1.js",
+      "sha256": "47bbbb28cca388f321ff00f7d37508a7b9d6ddbe6878d914408929d9b42452e3",
+      "embeddedSha256": "be35dd3eb565ab13dd270fc310819796b4e677dab393f817a69c59a2eb94505a",
+      "testSha256": "76451e5c05f04197c4e5da85a2e327a0a9109799a217fcf97d9f421cb357a263",
+      "localPath": "image-transfer-v1.js",
+      "embeddedPath": "index.html",
+      "testPath": "image-transfer-v1.test.cjs"
+    }
+  ]
+}
