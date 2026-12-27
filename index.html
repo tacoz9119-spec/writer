@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" spellcheck="false">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -180,8 +180,8 @@ html.touch .lgbox input{font-size:16px}
 .lint{display:block;width:100%;text-align:left;border:0;border-radius:5px;background:transparent;padding:6px}
 .lint:hover,.lint.on{background:var(--pill)}
 /* 校正の指摘を本文に表示（本文のHTMLには何も足さず、画面に重ねて描くだけ） */
-::highlight(lint){text-decoration:underline wavy var(--accent);text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
-::highlight(lintsel){background-color:var(--lintsel);text-decoration:underline wavy var(--accent);text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
+#ed::highlight(lint),#ed *::highlight(lint){text-decoration:underline wavy var(--accent);text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
+#ed::highlight(lintsel),#ed *::highlight(lintsel){background-color:var(--lintsel);text-decoration:underline wavy var(--accent);text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
 #pLint .meta{align-items:center;padding:0 2px 0 6px}
 /* 検索 */
 ::highlight(find){background-color:var(--hit)}
@@ -633,6 +633,26 @@ function createWritingSettingsMenu(o){
 :root :is(.history-v2-dialog,.writing-history-panel) :is(.history-close,.xbtn) svg{width:16px;height:16px}
 :root :is(.history-v2-dialog,.writing-history-panel) button.writing-danger{color:var(--wu-danger)}
 :root :is(.history-v2-dialog,.writing-history-panel) .history-v2-preview{font-size:14px;color:var(--wu-text)}
+/* Trash items: title and date share one region with their own actions. */
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 16px;
+  padding:10px 0;border:0;border-top:1px solid var(--wu-hair);background:transparent
+}
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-info{min-width:0}
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-info h3{
+  padding:0;border:0;margin:0;letter-spacing:normal;color:var(--wu-text);text-decoration:none
+}
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-info p{margin:3px 0 0;padding:0;border:0}
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-row .history-v2-actions{
+  margin:0;gap:8px;justify-self:end;align-self:center;justify-content:flex-end;max-width:100%
+}
+:root :is(.history-v2-dialog,.writing-history-panel) .trash-row .history-v2-actions button{white-space:nowrap}
+@media(max-width:560px){
+  :root :is(.history-v2-dialog,.writing-history-panel) .trash-row{grid-template-columns:minmax(0,1fr);gap:2px;padding:10px 0}
+}
+:root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3){text-decoration:none}
+:root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3)::spelling-error{text-decoration:none}
+:root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3)::grammar-error{text-decoration:none}
 </style>
 </head>
 <body>
@@ -1208,7 +1228,7 @@ function make(o){
  function el(tag,text){const x=document.createElement(tag);if(text!=null)x.textContent=text;return x}
  function button(label,fn){const b=el('button',label);b.type='button';b.addEventListener('click',async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){err(e)}finally{b.disabled=false}});return b}
  function close(){if(ui){try{ui.close()}catch(e){}ui.remove();ui=null}}
- function dialog(title){close();const d=el('dialog');d.className='history-v2-dialog';const head=el('header'),h=el('h2',title),x=button('閉じる',close);d.setAttribute('aria-label',title);d.setAttribute('contenteditable','false');d.spellcheck=false;d.tabIndex=-1;x.className='history-close';x.setAttribute('aria-label','閉じる');x.title='閉じる';x.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>';head.append(h,x);d.append(head);d.addEventListener('cancel',close);document.body.append(d);d.showModal();d.focus({preventScroll:true});ui=d;return d}
+ function dialog(title){close();const d=el('dialog');d.className='history-v2-dialog';const head=el('header'),h=el('h2',title),x=button('閉じる',close);d.setAttribute('aria-label',title);d.setAttribute('contenteditable','false');d.spellcheck=false;h.spellcheck=false;h.setAttribute('contenteditable','false');d.tabIndex=-1;x.className='history-close';x.setAttribute('aria-label','閉じる');x.title='閉じる';x.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>';head.append(h,x);d.append(head);d.addEventListener('cancel',close);document.body.append(d);d.showModal();d.focus({preventScroll:true});ui=d;return d}
  function section(d,head,detail){const s=el('section');s.append(el('h3',head));if(detail)s.append(el('p',detail));d.append(s);return s}
  function promptName(value=''){const n=prompt('固定版の名前',value);if(n===null)return null;const x=n.trim();if(!x||x.length>100)throw Error('1〜100文字の名前を指定してください。');return x}
  async function showHistory(id){
@@ -1230,8 +1250,9 @@ function make(o){
   const ts=await trash(),all=unknown?await rows():[],d=dialog('ゴミ箱');d.append(el('p','この端末に保存。保管期間は原則30日間。'));
   if(!clockOK()){d.append(el('p','端末時刻に不確実な変化があるため、期限による自動整理を停止しています。'),button('端末の時刻を確認する',async()=>{if(confirm('端末時刻：'+new Date().toLocaleString()+'\n正しい時刻であることを確認しますか？')){clockStart=Date.now();mono=performance.now();writeClock(false);await showTrash()}}))}
   if(!ts.length)d.append(el('p','ゴミ箱は空です。'));
-  for(const t of ts){let rem=Math.max(0,Math.ceil((expired(t)-Date.now())/DAY)),group=section(d,o.label(t.body)||'無題',new Date(t.deletedAt).toLocaleString('ja-JP')+'・残り'+rem+'日'+(o.active(t.doc)?'（現行の文書もあります）':'')+(o.pending(t.doc)?'（同期待ち）':''));
-   const acts=el('div');acts.className='history-v2-actions';const remove=button('完全削除',async()=>{if(confirm('完全削除しますか？ 関連する固定版・通常履歴も削除対象になります。'))await purge(t.key)});remove.className='writing-danger';acts.append(button('復元',()=>restore(t.key)),remove);group.append(acts)
+  for(const [index,t] of ts.entries()){const name=o.label(t.body)||'無題',rem=Math.max(0,Math.ceil((expired(t)-Date.now())/DAY)),group=el('section'),info=el('div'),heading=el('h3',name);
+   group.className='trash-row';info.className='trash-info';heading.id='trash-title-'+index;heading.spellcheck=false;heading.setAttribute('contenteditable','false');group.setAttribute('aria-labelledby',heading.id);info.append(heading,el('p',new Date(t.deletedAt).toLocaleString('ja-JP')+'・残り'+rem+'日'+(o.active(t.doc)?'（現行の文書もあります）':'')+(o.pending(t.doc)?'（同期待ち）':'')));
+   const acts=el('div');acts.className='history-v2-actions';const restoreButton=button('復元',()=>restore(t.key)),remove=button('完全削除',async()=>{if(confirm('「'+name+'」を完全削除しますか？ 関連する固定版・通常履歴も削除対象になります。'))await purge(t.key)});remove.className='writing-danger';restoreButton.setAttribute('aria-describedby',heading.id);remove.setAttribute('aria-describedby',heading.id);acts.append(restoreButton,remove);group.append(info,acts);d.append(group)
   }
   const dead=new Map();for(const r of all)if(!o.active(r.doc)&&!ts.some(t=>t.doc===r.doc)&&!o.pending(r.doc)&&!dead.has(r.doc))dead.set(r.doc,r);
   const old=[...dead.values()];if(old.length){const g=section(d,'旧方式の削除履歴','削除日時と最新状態は確認できません。別文書としてのみ作り直します。');if(old.some(r=>!r.owner&&owner()!=='local')&&!unknown)g.append(button('所有者未確認の旧履歴を確認',()=>{if(confirm('ご自身の旧履歴である場合のみ表示してください。'))return showTrash(true)}));for(const r of old.filter(x=>unknown||x.owner||owner()==='local'))g.append(button((r.title||'無題')+'　'+new Date(r.at).toLocaleDateString('ja-JP'),async()=>{if(confirm('旧履歴から別の文書を作り直しますか？')){await lock(()=>o.restoreVersion(r,true));close()}}))}
@@ -2669,7 +2690,7 @@ function paintLint(){
   if(!HL)return;
   CSS.highlights.delete('lint');CSS.highlights.delete('lintsel');
   const rs=[];let sel=null;
-  lintHits.forEach((h,n)=>{const r=rangeIn(h[0],h[1],h[2]);if(!r)return;if(n===lintSel)sel=r;else rs.push(r)});
+  lintHits.forEach((h,n)=>{if(!ed.contains(h[0]))return;const r=rangeIn(h[0],h[1],h[2]);if(!r||!ed.contains(r.startContainer)||!ed.contains(r.endContainer))return;if(n===lintSel)sel=r;else rs.push(r)});
   if(rs.length)CSS.highlights.set('lint',new Highlight(...rs));
   if(sel)CSS.highlights.set('lintsel',new Highlight(sel));
 }
