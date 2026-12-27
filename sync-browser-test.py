@@ -198,15 +198,26 @@ with sync_playwright() as p:
     stamp=ev('T.status().last');assert stamp>0 and ev('T.reloadStamp()')==stamp
     # No dirty records: a timer-driven push must not move the timestamp or use the network.
     calls=ev('T.calls()');ev('T.noOpPush()');assert ev('T.calls()')==calls and ev('T.status().last')==stamp
-    page.locator('#bMore').click()
-    page.get_by_role('menuitem',name='ヘルプ',exact=True).click()
+    assert page.get_by_role('button',name='原稿',exact=True).locator('svg').count()==1
+    assert page.get_by_role('button',name='書式',exact=True).locator('svg').count()==1
+    assert page.get_by_role('button',name='設定',exact=True).locator('svg').count()==1
+    page.get_by_role('button',name='書式',exact=True).click()
+    page.get_by_role('menuitem',name='書体',exact=True).wait_for(state='visible')
+    assert not page.get_by_role('menuitem',name='配色',exact=True).is_visible()
+    page.get_by_role('button',name='設定',exact=True).click()
+    page.get_by_role('heading',name='設定',exact=True).wait_for(state='visible')
+    assert page.get_by_role('heading',name='配色',exact=True).is_visible()
+    assert page.get_by_role('button',name='端末に合わせる',exact=True).is_visible()
+    page.get_by_role('button',name='ヘルプ',exact=True).click()
     assert page.locator('.common-help-table').is_visible()
     assert '設定からZIP形式' in page.locator('.common-help-table').inner_text()
     page.locator('#scrim .x').click()
-    page.locator('#bMore').click()
-    page.get_by_role('menuitem',name='設定',exact=True).click()
+    page.get_by_role('button',name='設定',exact=True).click()
     page.get_by_role('heading',name='バックアップ',exact=True).wait_for(state='visible')
     assert page.get_by_role('heading',name='データ管理',exact=True).is_visible()
+    box=page.locator('.common-settings .cm-box').first
+    assert box.evaluate("e=>getComputedStyle(e).borderLeftWidth")=='0px'
+    assert box.evaluate("e=>getComputedStyle(e).borderRightWidth")=='0px'
     assert page.get_by_role('heading',name='画像データ',exact=True).is_visible()
     assert page.locator('#settings-last').is_visible() and re.match(r'\d{4}/\d{2}/\d{2} \d{2}:\d{2}',page.locator('#settings-last').inner_text())
     assert not page.locator('#settings-pending').is_visible() and not page.locator('#settings-receive').is_visible()
