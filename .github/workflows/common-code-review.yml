@@ -10,6 +10,7 @@ on:
       - backup-v1.test.cjs
       - atomic-sync.test.cjs
       - common-code.json
+      - writing-ui-lock.json
       - common-code-check.cjs
       - .github/workflows/common-code-review.yml
   pull_request:
@@ -22,6 +23,7 @@ on:
       - backup-v1.test.cjs
       - atomic-sync.test.cjs
       - common-code.json
+      - writing-ui-lock.json
       - common-code-check.cjs
       - .github/workflows/common-code-review.yml
   workflow_dispatch:
