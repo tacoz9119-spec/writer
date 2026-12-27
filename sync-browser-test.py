@@ -93,7 +93,8 @@ window.T={
  begin:(ids,changes,meta)=>{onRemote(snapshot(ids,changes,meta));return T.status()},
  resetReceive:()=>{stopSync();updateSave()},
  status:()=>{updateSave();return {text:$('#saveMark').title,ready:remoteReady,pending:remotePending,working:remoteWorking,errors:[...remoteErrors.keys()],last:lastSyncConfirmed(),unsent:pendingSyncCount()}},
- openDetails:()=>openSyncDetails(),manual:()=>syncNow(),listenCount:()=>listenCount,
+ detailFixture:(n,err)=>{const p=pendingSyncCount,e=remoteListenError;try{pendingSyncCount=()=>n;remoteListenError=err?Error("fixture"):null;updateSave();return Object.fromEntries(["pending","receive"].map(k=>[k,!document.getElementById("settings-"+k).parentElement.hidden]))}finally{pendingSyncCount=p;remoteListenError=e;updateSave()}},
+ openSettings:()=>syncDlg(),manual:()=>syncNow(),listenCount:()=>listenCount,
  reloadStamp:()=>{lastSyncRecord=null;lastSync=0;return lastSyncConfirmed()},noOpPush:()=>pushAll(),
  offline:state=>Object.defineProperty(navigator,"onLine",{configurable:true,value:!state}),
  trash:()=>V.trash(),
@@ -176,7 +177,7 @@ with sync_playwright() as p:
     page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
     load();ev('T.start(null)');ev('T.flush()')
     initial_status=ev('T.status()');assert initial_status['text']=='最新の版を確認中…',initial_status
-    menu=ev('T.menu()');assert menu[menu.index('画像データを読み込む')+1:menu.index('画像データを読み込む')+3]==['ゴミ箱','編集中の原稿を緊急退避'],menu
+    menu=ev('T.menu()');assert '以前の版' in menu and all(x not in menu for x in ['バックアップを保存','バックアップから読み込む','画像データを読み込む','ゴミ箱','編集中の原稿を緊急退避']),menu
     ev("T.cloudSeed('first','first body')");ev("T.cloudSeed('second','second body')");ev("T.cloudCats('remote rules')")
     ev("T.readFail('_cats',true)");ev("T.readFail('first',true)");ev("T.hold('second')")
     ev("T.notify([],[],{fromCache:true})")
@@ -197,13 +198,25 @@ with sync_playwright() as p:
     stamp=ev('T.status().last');assert stamp>0 and ev('T.reloadStamp()')==stamp
     # No dirty records: a timer-driven push must not move the timestamp or use the network.
     calls=ev('T.calls()');ev('T.noOpPush()');assert ev('T.calls()')==calls and ev('T.status().last')==stamp
-    ev('T.openDetails()')
-    assert page.locator('#sync-last').is_visible() and re.match(r'\d{4}/\d{2}/\d{2} \d{2}:\d{2}',page.locator('#sync-last').inner_text())
-    assert page.locator('#sync-pending').inner_text().startswith('0件') and page.locator('#sync-receive').inner_text()=='0件'
-    scope_text=page.locator('#sync-details-list + p').inner_text()
+    page.locator('#bMore').click()
+    page.get_by_role('menuitem',name='ヘルプ',exact=True).click()
+    assert page.locator('.common-help-table').is_visible()
+    assert '設定からZIP形式' in page.locator('.common-help-table').inner_text()
+    page.locator('#scrim .x').click()
+    page.locator('#bMore').click()
+    page.get_by_role('menuitem',name='設定',exact=True).click()
+    page.get_by_role('heading',name='バックアップ',exact=True).wait_for(state='visible')
+    assert page.get_by_role('heading',name='データ管理',exact=True).is_visible()
+    assert page.get_by_role('heading',name='画像データ',exact=True).is_visible()
+    assert page.locator('#settings-last').is_visible() and re.match(r'\d{4}/\d{2}/\d{2} \d{2}:\d{2}',page.locator('#settings-last').inner_text())
+    assert not page.locator('#settings-pending').is_visible() and not page.locator('#settings-receive').is_visible()
+    assert ev('T.detailFixture(1,false)')=={'pending':True,'receive':False}
+    assert ev('T.detailFixture(0,true)')=={'pending':False,'receive':True}
+    assert ev('T.detailFixture(0,false)')=={'pending':False,'receive':False}
+    scope_text=page.locator('#settings-scope').inner_text()
     assert '同期対象：原稿・カテゴリ・表記ルール・画像の参照情報' in scope_text and '端末のみ：画像ファイル・履歴・ゴミ箱' in scope_text
     n=ev('T.listenCount()');posts=sum(x['method']=='POST' for x in ev('T.calls()'))
-    page.locator('#sync-detail-now').click();page.wait_for_function(f'T.listenCount()>{n}')
+    page.locator('#settings-now').click();page.wait_for_function(f'T.listenCount()>{n}')
     assert not ev('T.status().ready') and ev('T.status().last')==stamp
     ev('T.manual()');assert ev('T.listenCount()')==n+1
     ev("T.notify([],[],{fromCache:true})");assert ev('T.status().last')==stamp
