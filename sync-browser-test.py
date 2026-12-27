@@ -219,6 +219,14 @@ with sync_playwright() as p:
     assert not page.locator('.common-settings:visible').count()
     assert round(menu.bounding_box()['width'])==276,menu.bounding_box()
     assert menu.locator('.wsm-label').all_text_contents()==['配色', 'バックアップ', 'データ管理', '同期', 'ヘルプ']
+    # Pointer-opened settings never draws a focus rectangle; keyboard navigation still does.
+    assert menu.locator('.wsm-item').first.evaluate("e=>getComputedStyle(e).outlineStyle")=='none'
+    assert menu.get_attribute('data-keyboard') is None
+    page.keyboard.press('ArrowDown')
+    assert menu.locator('.wsm-item:focus').evaluate("e=>[getComputedStyle(e).outlineStyle,getComputedStyle(e).outlineWidth]")==['solid','2px']
+    menu.get_by_role('menuitem',name='バックアップ',exact=True).hover()
+    assert menu.get_attribute('data-keyboard') is None
+    assert menu.locator('.wsm-item:focus').evaluate("e=>getComputedStyle(e).outlineStyle")=='none'
     menu.get_by_role('menuitem',name='配色',exact=True).click()
     sub=page.get_by_role('menu',name='配色',exact=True)
     assert sub.get_by_role('menuitemradio',name='端末に合わせる',exact=True).is_visible()
@@ -229,6 +237,10 @@ with sync_playwright() as p:
     sub=page.get_by_role('menu',name='バックアップ',exact=True)
     assert sub.get_by_role('menuitem',name='バックアップを保存',exact=True).is_visible()
     assert sub.get_by_role('menuitem',name='バックアップから読み込む',exact=True).is_visible()
+    assert round(sub.bounding_box()['width'])==276,sub.bounding_box()
+    label=sub.get_by_role('menuitem',name='バックアップから読み込む',exact=True).locator('.wsm-label')
+    assert label.evaluate("e=>{const r=document.createRange();r.selectNodeContents(e);const a=[...r.getClientRects()];return a.length>0&&Math.max(...a.map(x=>x.top))-Math.min(...a.map(x=>x.top))<1&&e.scrollWidth<=e.clientWidth+1}")
+    assert sub.get_attribute('data-keyboard') is None
     page.keyboard.press('Escape')
     menu.get_by_role('menuitem',name='データ管理',exact=True).click()
     sub=page.get_by_role('menu',name='データ管理',exact=True)
