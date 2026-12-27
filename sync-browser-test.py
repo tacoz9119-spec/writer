@@ -230,6 +230,9 @@ with sync_playwright() as p:
             root=page.locator('#menus .toolbar-menu:not(.sub)')
             names=['ほかのカテゴリへ移す'] if title=='原稿' else ['文字の大きさ','書体']
             assert_toolbar_width(root,vw,vh)
+            anchor=btn.bounding_box(); bounds=root.bounding_box()
+            assert abs(bounds['y']-(anchor['y']+anchor['height']+4))<=1,(title,vw,vh,anchor,bounds)
+            assert abs(bounds['x']-max(8,min(anchor['x'],vw-bounds['width']-8)))<=1,(title,vw,vh,anchor,bounds)
             for name in names:
                 root.get_by_role('menuitem',name=name,exact=True).click()
                 sub=page.locator('#menus .toolbar-menu.sub')
@@ -245,6 +248,23 @@ with sync_playwright() as p:
             btn.click()
             root.wait_for(state='hidden')
     page.set_viewport_size(original_view)
+    man=page.get_by_role('button',name='原稿',exact=True)
+    man.click()
+    root=page.locator('#menus .toolbar-menu:not(.sub)')
+    root.wait_for(state='visible')
+    assert not root.get_by_text('本文をコピー',exact=True).count()
+    assert not root.get_by_text('Markdown',exact=True).count()
+    assert not root.get_by_text('テキストでコピー',exact=True).count()
+    with page.expect_download() as download:
+        root.get_by_role('menuitem',name='テキストで書き出す',exact=True).click()
+    assert download.value.suggested_filename.endswith('.txt')
+    assert Path(download.value.path()).read_text(encoding='utf-8').strip()
+    root.wait_for(state='hidden')
+    look=page.get_by_role('button',name='書式',exact=True)
+    look.focus();page.keyboard.press('Enter');root.wait_for(state='visible')
+    page.keyboard.press('End');assert root.locator('button:not(:disabled)').last.evaluate('e=>e===document.activeElement')
+    page.keyboard.press('Home');assert root.locator('button:not(:disabled)').first.evaluate('e=>e===document.activeElement')
+    page.keyboard.press('Escape');root.wait_for(state='hidden')
     ev('T.toolbarCats(false)')
     page.get_by_role('button',name='書式',exact=True).click()
     page.get_by_role('menuitem',name='書体',exact=True).wait_for(state='visible')
@@ -260,6 +280,7 @@ with sync_playwright() as p:
     menu.wait_for(state='visible')
     assert not page.locator('.common-settings:visible').count()
     assert round(menu.bounding_box()['width'])==276,menu.bounding_box()
+    assert abs(menu.bounding_box()['y']-(gear.bounding_box()['y']+gear.bounding_box()['height']+4))<=1
     assert menu.locator('.wsm-label').all_text_contents()==['配色', 'バックアップ', 'データ管理', '同期', 'ヘルプ']
     assert menu.locator('.wsm-version').inner_text()=='Version 1.41.9'
     assert menu.locator('.wsm-version').evaluate("e=>e===e.parentElement.lastElementChild&&!e.matches('button,[tabindex]')")
@@ -325,6 +346,18 @@ with sync_playwright() as p:
         sub.get_by_role('menuitem',name='戻る',exact=True).click()
         assert menu.is_visible() and not sub.is_visible()
     page.set_viewport_size(size)
+    menu.wait_for(state="hidden")
+    # Selecting backup import opens the native file chooser immediately; cancel without importing.
+    gear.click()
+    menu.get_by_role('menuitem',name='バックアップ',exact=True).click()
+    backup_menu=page.get_by_role('menu',name='バックアップ',exact=True)
+    with page.expect_file_chooser() as chooser_info:
+        backup_menu.get_by_role('menuitem',name='バックアップから読み込む',exact=True).click()
+    chooser=chooser_info.value
+    assert chooser.element.get_attribute('id')=='fileBk'
+    assert '.zip' in chooser.element.get_attribute('accept') and '.json' in chooser.element.get_attribute('accept')
+    chooser.set_files([])
+    assert not page.locator('#bkIn,#bkFile,#bkGo').count()
     menu.wait_for(state="hidden")
     gear.click()
     assert menu.is_visible()

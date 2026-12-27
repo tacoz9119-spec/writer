@@ -67,3 +67,19 @@ for (const m of lock.modules) {
   console.log(m.component + ' ' + m.version + ': source, inline module, and tests match the pin');
 }
 if (required.length) assert.deepEqual([...names].sort(), [...required].sort(), 'managed component set differs from CI requirement');
+
+// WritingUIV1: the shared toolbar/modal design is pinned, not individually tweaked.
+const ui = JSON.parse(read('writing-ui-lock.json'));
+assert.equal(ui.repository, 'tacoz9119-spec/writing-app-common');
+assert.match(ui.commit, /^[0-9a-f]{40}$/);
+assert.match(ui.version, /^\d+\.\d+\.\d+$/);
+const uiHtml = read('index.html').toString('utf8');
+function extractUi(start,end) {
+  const parts = uiHtml.split(start);
+  assert.equal(parts.length, 2, 'WritingUIV1: missing or duplicate start marker');
+  assert(parts[1].includes(end), 'WritingUIV1: missing end marker');
+  return Buffer.from(parts[1].split(end)[0], 'utf8');
+}
+assert.equal(sha(extractUi('/* writing-ui-v1:begin */\n','/* writing-ui-v1:end */')),ui.jsSha256,'WritingUIV1 JS drift');
+assert.equal(sha(extractUi('<style id="writing-ui-v1-style">\n','</style>')),ui.cssSha256,'WritingUIV1 CSS drift');
+console.log('WritingUIV1 '+ui.version+': exact shared UI matches the pin');

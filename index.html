@@ -412,6 +412,34 @@ html.touch .menu.toolbar-menu.sub .mi{min-height:40px}
 </style>
 <script>
 /* Writing apps: common settings dropdown, independent from app data and sync logic. */
+/* writing-ui-v1:begin */
+/* Shared toolbar root positioning: align to the button, not the menu contents. */
+function placeWritingToolbarRoot(menu,anchor){
+  const r=anchor.getBoundingClientRect(),w=document.documentElement.clientWidth||window.innerWidth,h=window.innerHeight;
+  const top=Math.max(8,Math.min(r.bottom+4,h-40));
+  menu.style.maxHeight=Math.max(0,h-top-8)+'px';
+  menu.style.top=top+'px';
+  const width=menu.getBoundingClientRect().width;
+  menu.style.left=Math.max(8,Math.min(r.left,w-width-8))+'px';
+}
+/* Keyboard navigation of the root and child menus uses the same rules in all apps. */
+function writingToolbarMenuKey(e,root,sub,actions){
+  if(e.defaultPrevented||e.isComposing||!root)return false;
+  const inSub=!!sub&&!sub.hidden,active=document.activeElement;
+  const stop=()=>{e.preventDefault();e.stopImmediatePropagation()};
+  if(e.key==='Escape'||e.key==='ArrowLeft'&&inSub){stop();if(inSub)actions.back();else actions.close(true);return true}
+  if(e.key==='ArrowRight'&&!inSub&&root.contains(active)&&active.getAttribute('aria-haspopup')==='menu'){stop();actions.open(active);return true}
+  if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+    const buttons=[...(inSub?sub:root).querySelectorAll('button:not(:disabled)')];
+    if(!buttons.length)return false;
+    stop();let i=buttons.indexOf(active);
+    if(i<0)i=e.key==='ArrowUp'?0:-1;
+    const n=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+    buttons[n].focus({preventScroll:true});return true;
+  }
+  if(e.key==='Tab'){actions.close(false);return true}
+  return false;
+}
 function createWritingSettingsMenu(o){
   const root=document.createElement('div'),sub=document.createElement('div');
   root.id='writingSettingsMenu';sub.id='writingSettingsSubmenu';
@@ -433,7 +461,7 @@ function createWritingSettingsMenu(o){
     el.style.left=Math.max(8,Math.min(x,w-r.width-8))+'px';
     el.style.top=Math.max(8,Math.min(y,h-r.height-8))+'px';
   }
-  function placeRoot(){const a=getAnchor();if(!a||!a.isConnected)return close();const r=a.getBoundingClientRect();place(root,r.left,r.bottom+4)}
+  function placeRoot(){const a=getAnchor();if(!a||!a.isConnected)return close();placeWritingToolbarRoot(root,a)}
   function focusFirst(el){el.querySelector('button:not(:disabled)')?.focus({preventScroll:true})}
   function row(item,el){
     if(item.sep){const d=document.createElement('div');d.className='wsm-separator';d.setAttribute('role','separator');el.append(d);return}
@@ -442,10 +470,10 @@ function createWritingSettingsMenu(o){
     if(item.radio)b.setAttribute('aria-checked',String(!!item.checked));
     if(item.children){b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false')}
     b.disabled=!!item.disabled;
-    const mark=document.createElement('span');mark.className='wsm-check';mark.setAttribute('aria-hidden','true');mark.textContent=item.checked?'✓':'';
+    const mark=document.createElement('span');mark.className='wsm-check';mark.setAttribute('aria-hidden','true');mark.textContent=item.back?'‹':item.checked?'✓':'';
     const label=document.createElement('span');label.className='wsm-label';label.textContent=item.label;
     b.append(mark,label);
-    if(item.children){const a=document.createElement('span');a.className='wsm-arrow';a.setAttribute('aria-hidden','true');a.textContent='▸';b.append(a)}
+    if(item.children){const a=document.createElement('span');a.className='wsm-arrow';a.setAttribute('aria-hidden','true');a.innerHTML='<svg viewBox="0 0 8 10" width="7" height="9" aria-hidden="true"><path d="M1 .5 7 5 1 9.5z" fill="currentColor"/></svg>';b.append(a)}
     b.addEventListener('click',e=>{
       setKeyboard(e.detail===0);
       if(locked()){close();return}
@@ -518,7 +546,94 @@ function createWritingSettingsMenu(o){
   window.addEventListener('scroll',e=>{if(isOpen()&&!root.contains(e.target)&&!sub.contains(e.target))close()},true);
   return {open,toggle,close,back};
 }
+/* writing-ui-v1:end */
 </script>
+<style id="writing-ui-v1-style">
+/* Writing UI v1. Common controls only; application-specific editor geometry is intentionally separate. */
+:root{
+  --wu-font:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;
+  --wu-surface:var(--paper,var(--surface,Canvas));
+  --wu-text:var(--ink,var(--fg,CanvasText));
+  --wu-muted:var(--muted,GrayText);
+  --wu-hair:var(--hair,var(--edge,#E6E9E9));
+  --wu-hover:#ECEFEF;--wu-danger:#B3261E;--wu-overlay:rgba(29,34,36,.45);
+  --wu-row:32px;--wu-icon-hit:32px;--wu-radius:8px;
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--wu-hover:#232A2C;--wu-danger:#F2B8B5;--wu-overlay:rgba(0,0,0,.6)}}
+:root[data-theme="dark"]{--wu-hover:#232A2C;--wu-danger:#F2B8B5;--wu-overlay:rgba(0,0,0,.6)}
+@media(pointer:coarse){:root{--wu-row:44px;--wu-icon-hit:44px}}
+/* Equal toolbar hit regions on each device class; the actual icon remains 16px. */
+:root :is(#bSet,#bDocs,#bMore,#bMan,#bDoc,#bLook,button[data-act="open-settings"]){
+  width:var(--wu-icon-hit);height:var(--wu-icon-hit);min-width:var(--wu-icon-hit);min-height:var(--wu-icon-hit);
+  flex:0 0 var(--wu-icon-hit);color:var(--wu-text);padding:0;box-sizing:border-box;border-radius:4px
+}
+:root :is(#bSet,#bDocs,#bMore,#bMan,#bDoc,#bLook,button[data-act="open-settings"]) svg{width:16px;height:16px}
+:root :is(#bSet,#bDocs,#bMore,#bMan,#bDoc,#bLook,button[data-act="open-settings"])[aria-expanded="true"]{background:var(--wu-hover)}
+/* Toolbar menus: same rows, mark columns, typography and interaction colours. */
+:root :is(.writing-settings-menu,#topMenu,#subMenu,#menus .menu.toolbar-menu){font:400 14px/1.4 var(--wu-font)}
+:root :is(.writing-settings-menu .wsm-item,#topMenu .mrow,#subMenu .mrow,#menus .menu.toolbar-menu .mi){
+  min-height:var(--wu-row);height:auto;flex:0 0 auto;padding:5px 14px 5px 8px;font:inherit;box-sizing:border-box;
+  color:inherit;border:0;border-radius:0;background:transparent;text-align:left
+}
+:root :is(.writing-settings-menu .wsm-item,#topMenu .mrow,#subMenu .mrow,#menus .menu.toolbar-menu .mi):is(:hover:not(:disabled),[aria-expanded="true"],.open){background:var(--wu-hover)}
+:root :is(.writing-settings-menu .wsm-item,#topMenu .mrow,#subMenu .mrow,#menus .menu.toolbar-menu .mi):disabled{opacity:.5;cursor:default}
+:root :is(#topMenu .mrow,#subMenu .mrow,#menus .menu.toolbar-menu .mi).danger{color:var(--wu-danger)}
+:root :is(.writing-settings-menu .wsm-check,#topMenu .mck,#subMenu .mck,#menus .menu.toolbar-menu .mck){flex:0 0 24px;text-align:center;font-size:13px}
+:root :is(.writing-settings-menu .wsm-arrow,#topMenu .marr,#subMenu .marr,#menus .menu.toolbar-menu .marr){flex:none;width:7px;height:9px;display:block;margin-left:20px;color:var(--wu-muted)}
+/* A pointer click never paints a focus rectangle; the keyboard keeps a visible focus indicator. */
+:root :is(#topMenu .mrow,#subMenu .mrow,#menus .menu.toolbar-menu .mi):focus:not(:focus-visible){outline:none}
+:root :is(#topMenu .mrow,#subMenu .mrow,#menus .menu.toolbar-menu .mi):focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+/* Common overlay shell. Keep the application's own content width rules, including wide help. */
+:root :is(.ov,.overlay,.scrim,#scrim):has(>.sheet,>.modal,>.panel,>.dlg){background:var(--wu-overlay)}
+:root :is(.ov,.overlay,.scrim,#scrim):has(>.common-settings,>.writing-history-panel,>.sheet:has(>.common-help-table),>.modal:has(>.common-help-table),>.panel:has(>.common-help-table),>.dlg:has(>.common-help-table)){
+  padding-top:calc(24px + env(safe-area-inset-top,0px));padding-inline:16px;padding-bottom:24px
+}
+:root :is(.sheet.panel,.modal.settings,.panel,.dlg).common-settings{
+  --cm-row-height:var(--wu-row);--cm-row-pad:8px;--cm-hover:var(--wu-hover);--cm-danger:var(--wu-danger);
+  gap:12px;padding:20px;border-radius:var(--wu-radius);font:400 14px/1.5 var(--wu-font)
+}
+:root .common-settings :is(.cm-box,.cm-box>.cm-row,.plist.cm-box>.prow.cm-row){border:0}
+:root .common-settings :is(.cm-box>.cm-row,.plist.cm-box>.prow.cm-row){min-height:var(--wu-row);padding:5px 8px;gap:8px}
+:root .common-settings :is(#settings-now,#sync-now){border-top:1px solid var(--wu-hair);margin-top:6px;padding-top:8px}
+:root .common-settings .cm-row:has(:is(#settings-last,#sync-last)){color:var(--wu-muted);font-size:12px}
+:root .common-settings .cm-row:has(:is(#settings-last,#sync-last)) :is(.cm-label,.lt){color:var(--wu-muted);font-size:12px}
+:root .common-settings .cm-note{font:400 12px/1.6 var(--wu-font);margin:10px 0 0;color:var(--wu-muted)}
+:root .common-settings :is(h2,#m-title){font:700 18px/1.4 var(--wu-font)}
+:root .common-settings :is(.x,.xbtn,.xclose,.m-close){width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:0;background:transparent;color:var(--wu-muted)}
+/* Common text input baseline, with iPhone Safari's anti-zoom exception retained. */
+:root .common-settings :is(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=button]),textarea,select){font-size:14px}
+@media(pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:500px){
+  :root .common-settings :is(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=button]),textarea,select){font-size:16px!important}
+}
+/* Trash and previous versions use an identical dialog shell and content hierarchy. */
+:root :is(.history-v2-dialog,.sheet.writing-history-panel){
+  box-sizing:border-box;width:min(680px,100%);max-width:680px;max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px));overflow-y:auto;
+  border:0;border-radius:var(--wu-radius);padding:20px;background:var(--wu-surface);color:var(--wu-text);
+  font:400 14px/1.5 var(--wu-font);box-shadow:0 18px 48px rgba(0,0,0,.16);outline:none
+}
+:root :is(.history-v2-dialog[open],.sheet.writing-history-panel){display:flex;flex-direction:column;gap:0}
+:root :is(.history-v2-dialog,.sheet.writing-history-panel)>*{flex-shrink:0}
+:root .history-v2-dialog{width:min(680px,calc(100vw - 32px));position:fixed;inset:calc(24px + env(safe-area-inset-top,0px)) 0 auto;margin:0 auto}
+:root .history-v2-dialog::backdrop{background:var(--wu-overlay)}
+:root :is(.history-v2-dialog,.writing-history-panel) :is(header,.shead){display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+:root :is(.history-v2-dialog,.writing-history-panel) h2{font:700 18px/1.4 var(--wu-font);margin:0}
+:root :is(.history-v2-dialog,.writing-history-panel) h3{font:600 14px/1.5 var(--wu-font);margin:0;overflow-wrap:anywhere}
+:root :is(.history-v2-dialog,.writing-history-panel) p{font:400 12px/1.6 var(--wu-font);color:var(--wu-muted);margin:4px 0 10px;overflow-wrap:anywhere}
+:root :is(.history-v2-dialog,.writing-history-panel) section{padding:12px 0;border:0;border-top:1px solid var(--wu-hair);background:transparent}
+:root :is(.history-v2-dialog,.writing-history-panel) .history-v2-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 0}
+:root :is(.history-v2-dialog,.writing-history-panel) button{font:400 14px/1.4 var(--wu-font);min-height:var(--wu-row);color:var(--wu-text);background:transparent;border:0;border-radius:4px;padding:4px 8px;cursor:pointer}
+:root :is(.history-v2-dialog,.writing-history-panel) button:hover:not(:disabled){background:var(--wu-hover)}
+:root :is(.history-v2-dialog,.writing-history-panel) button:focus:not(:focus-visible){outline:none}
+:root :is(.history-v2-dialog,.writing-history-panel) button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+:root :is(.history-v2-dialog,.writing-history-panel) button:disabled{opacity:.5;cursor:default}
+:root :is(.history-v2-dialog,.writing-history-panel) :is(.history-close,.xbtn){
+  display:flex;align-items:center;justify-content:center;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;
+  font-size:20px;line-height:1;color:var(--wu-muted);border:0;background:transparent
+}
+:root :is(.history-v2-dialog,.writing-history-panel) :is(.history-close,.xbtn) svg{width:16px;height:16px}
+:root :is(.history-v2-dialog,.writing-history-panel) button.writing-danger{color:var(--wu-danger)}
+:root :is(.history-v2-dialog,.writing-history-panel) .history-v2-preview{font-size:14px;color:var(--wu-text)}
+</style>
 </head>
 <body>
 <header class="bar" id="bar">
@@ -1093,7 +1208,7 @@ function make(o){
  function el(tag,text){const x=document.createElement(tag);if(text!=null)x.textContent=text;return x}
  function button(label,fn){const b=el('button',label);b.type='button';b.addEventListener('click',async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){err(e)}finally{b.disabled=false}});return b}
  function close(){if(ui){try{ui.close()}catch(e){}ui.remove();ui=null}}
- function dialog(title){close();const d=el('dialog');d.className='history-v2-dialog';const head=el('header'),h=el('h2',title),x=button('閉じる',close);head.append(h,x);d.append(head);d.addEventListener('cancel',close);document.body.append(d);d.showModal();ui=d;return d}
+ function dialog(title){close();const d=el('dialog');d.className='history-v2-dialog';const head=el('header'),h=el('h2',title),x=button('閉じる',close);d.setAttribute('aria-label',title);d.setAttribute('contenteditable','false');d.spellcheck=false;d.tabIndex=-1;x.className='history-close';x.setAttribute('aria-label','閉じる');x.title='閉じる';x.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>';head.append(h,x);d.append(head);d.addEventListener('cancel',close);document.body.append(d);d.showModal();d.focus({preventScroll:true});ui=d;return d}
  function section(d,head,detail){const s=el('section');s.append(el('h3',head));if(detail)s.append(el('p',detail));d.append(s);return s}
  function promptName(value=''){const n=prompt('固定版の名前',value);if(n===null)return null;const x=n.trim();if(!x||x.length>100)throw Error('1〜100文字の名前を指定してください。');return x}
  async function showHistory(id){
@@ -1112,11 +1227,11 @@ function make(o){
   }
  }
  async function showTrash(unknown=false){
-  const ts=await trash(),all=await rows(),d=dialog('ゴミ箱');d.append(el('p','この端末に保存。保管期間は原則30日間。'));
+  const ts=await trash(),all=unknown?await rows():[],d=dialog('ゴミ箱');d.append(el('p','この端末に保存。保管期間は原則30日間。'));
   if(!clockOK()){d.append(el('p','端末時刻に不確実な変化があるため、期限による自動整理を停止しています。'),button('端末の時刻を確認する',async()=>{if(confirm('端末時刻：'+new Date().toLocaleString()+'\n正しい時刻であることを確認しますか？')){clockStart=Date.now();mono=performance.now();writeClock(false);await showTrash()}}))}
   if(!ts.length)d.append(el('p','ゴミ箱は空です。'));
   for(const t of ts){let rem=Math.max(0,Math.ceil((expired(t)-Date.now())/DAY)),group=section(d,o.label(t.body)||'無題',new Date(t.deletedAt).toLocaleString('ja-JP')+'・残り'+rem+'日'+(o.active(t.doc)?'（現行の文書もあります）':'')+(o.pending(t.doc)?'（同期待ち）':''));
-   const acts=el('div');acts.className='history-v2-actions';acts.append(button('復元',()=>restore(t.key)),button('完全削除',async()=>{if(confirm('完全削除しますか？ 関連する固定版・通常履歴も削除対象になります。'))await purge(t.key)}));group.append(acts)
+   const acts=el('div');acts.className='history-v2-actions';const remove=button('完全削除',async()=>{if(confirm('完全削除しますか？ 関連する固定版・通常履歴も削除対象になります。'))await purge(t.key)});remove.className='writing-danger';acts.append(button('復元',()=>restore(t.key)),remove);group.append(acts)
   }
   const dead=new Map();for(const r of all)if(!o.active(r.doc)&&!ts.some(t=>t.doc===r.doc)&&!o.pending(r.doc)&&!dead.has(r.doc))dead.set(r.doc,r);
   const old=[...dead.values()];if(old.length){const g=section(d,'旧方式の削除履歴','削除日時と最新状態は確認できません。別文書としてのみ作り直します。');if(old.some(r=>!r.owner&&owner()!=='local')&&!unknown)g.append(button('所有者未確認の旧履歴を確認',()=>{if(confirm('ご自身の旧履歴である場合のみ表示してください。'))return showTrash(true)}));for(const r of old.filter(x=>unknown||x.owner||owner()==='local'))g.append(button((r.title||'無題')+'　'+new Date(r.at).toLocaleDateString('ja-JP'),async()=>{if(confirm('旧履歴から別の文書を作り直しますか？')){await lock(()=>o.restoreVersion(r,true));close()}}))}
@@ -1280,7 +1395,7 @@ function sampleState(){
     '<h2>見出しを付ける</h2><p>上の帯の「H1」〜「H4」で見出しにします。もう一度押すと本文に戻ります。<span class="cm" data-c="'+cm+'">noteを選ぶと、ボタンが「大見出し」「小見出し」に変わります。</span></p>'+
     '<h3>書式を付ける</h3><ul><li><b>太字</b>は⌘B、リンクは⌘K</li><li>行の頭に「- 」で箇条書き、「1. 」で番号付きリスト</li><li>引用・表・コメントは、帯のアイコンから</li></ul>'+
     '<h2>画像を入れる</h2><p>帯の画像のアイコン、貼り付け、ドラッグで入れられます。画像はこの端末の中だけに保存し、ほかの端末では名前だけが表示されます。</p>'+
-    '<h2>書き出す</h2><p>「原稿」メニューから、Googleドキュメント用・note用・テキストでコピーできます。PDFもここから作れます。</p>'};
+    '<h2>書き出す</h2><p>「原稿」メニューから、Googleドキュメント用・note用にコピーし、テキストやPDFで書き出せます。</p>'};
   return {cats:[c1],docs:[d],cur:d.id,curCat:c1.id};
 }
 let saveT=null,localPending=false,editVersion=0,saveSeq=0,touchSeq=0,savingLocal=0,localTail=Promise.resolve(),catsKnown;
@@ -1782,7 +1897,7 @@ function syncDlg(){
   const shape=settingsAuthShape();let body;
   if(shape==='none')body='<p class="cm-note">同期未設定のため、この端末にのみ保存されます。</p>';
   else if(shape==='wait')body='<p class="cm-note">ログイン状態を確認中…</p>';
-  else if(shape==='in')body='<div id="settings-active" hidden><div class="cm-box"><div class="cm-row"><span class="cm-label" id="settings-email"></span><span class="cm-value" id="settings-status" role="status"></span></div>\n<div class="cm-row"><span class="cm-label">最終同期確認（この端末）</span><span class="cm-value" id="settings-last"></span></div>\n<div class="cm-row" hidden><span class="cm-label">送信未確認</span><span class="cm-value" id="settings-pending"></span></div>\n<div class="cm-row" hidden><span class="cm-label">受信エラー</span><span class="cm-value" id="settings-receive"></span></div><button type="button" class="cm-row" id="settings-now">今すぐ同期</button><button type="button" class="cm-row cm-danger" id="settings-logout">ログアウト</button></div><p class="cm-note" id="settings-scope">同期対象：原稿・カテゴリ・表記ルール・画像の参照情報<br>端末のみ：画像ファイル・履歴・ゴミ箱</p><button type="button" class="cm-row" id="settings-conflict" hidden>カテゴリ・表記ルールの競合を確認</button></div>';
+  else if(shape==='in')body='<div id="settings-active" hidden><div class="cm-box"><div class="cm-row"><span class="cm-label" id="settings-email"></span><span class="cm-value" id="settings-status" role="status"></span></div>\n<div class="cm-row"><span class="cm-label">最終同期確認（端末）</span><span class="cm-value" id="settings-last"></span></div>\n<div class="cm-row" hidden><span class="cm-label">送信未確認</span><span class="cm-value" id="settings-pending"></span></div>\n<div class="cm-row" hidden><span class="cm-label">受信エラー</span><span class="cm-value" id="settings-receive"></span></div><button type="button" class="cm-row" id="settings-now">今すぐ同期</button><button type="button" class="cm-row cm-danger" id="settings-logout">ログアウト</button></div><p class="cm-note" id="settings-scope">同期対象：原稿・カテゴリ・表記ルール・画像の参照情報<br>端末のみ：画像ファイル・履歴・ゴミ箱</p><button type="button" class="cm-row" id="settings-conflict" hidden>カテゴリ・表記ルールの競合を確認</button></div>';
   else body=''+
     '<div class="lgbox"><input id="syMail" type="email" inputmode="email" placeholder="メールアドレス" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="メールアドレス">'+
     '<div class="lgrow"><input id="syPass" type="password" placeholder="パスワード" autocomplete="current-password" aria-label="パスワード"><button id="syGo" type="button" class="off" aria-label="ログイン" title="ログイン">'+ARROW+'</button></div></div>'+
@@ -2739,13 +2854,14 @@ function openMenu(anchor,items,level=0,keep){
     if(it.sep){m.insertAdjacentHTML('beforeend','<div class="hr2"></div>');return}
     if(it.cap){m.insertAdjacentHTML('beforeend','<div class="cap'+(it.ver?' ver':'')+'">'+esc(it.cap)+'</div>');return}
     const b=document.createElement('button');b.type='button';b.className='mi'+(it.danger?' danger':'');b.setAttribute('role','menuitem');b.disabled=!!it.dis;
-    b.innerHTML='<span class="mck">'+(it.chk?'✓':'')+'</span><span class="mlb">'+esc(it.t)+'</span>'+(it.k?'<span class="mhint">'+esc(it.k)+'</span>':'')+(it.sub?'<span class="marr" aria-hidden="true">▸</span>':'');
+    b.innerHTML='<span class="mck">'+(it.chk?'✓':'')+'</span><span class="mlb">'+esc(it.t)+'</span>'+(it.k?'<span class="mhint">'+esc(it.k)+'</span>':'')+(it.sub?'<svg class="marr" viewBox="0 0 8 10" width="7" height="9" aria-hidden="true"><path d="M1 .5 7 5 1 9.5z" fill="currentColor"/></svg>':'');
     b.addEventListener('mousedown',e=>e.preventDefault());
-    if(it.sub){const op=()=>{m.querySelectorAll('.mi.open').forEach(x=>x.classList.remove('open'));b.classList.add('open');openMenu(b,it.sub,level+1)};b.addEventListener('click',op);if(!IS_TOUCH)b.addEventListener('mouseenter',()=>{const r=m.getBoundingClientRect();if(!toolbar||r.right-4+r.width<=innerWidth-8||r.left-r.width+4>=8)op()})}
-    else{b.addEventListener('click',()=>{closeMenus();it.on&&it.on()});if(!IS_TOUCH)b.addEventListener('mouseenter',()=>{$('#menus').querySelectorAll('.menu').forEach(x=>{if(+x.dataset.l>level)x.remove()});m.querySelectorAll('.mi.open').forEach(x=>x.classList.remove('open'))})}
+    if(it.sub){b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false');const op=()=>{m.querySelectorAll('.mi.open').forEach(x=>{x.classList.remove('open');x.setAttribute('aria-expanded','false')});b.classList.add('open');b.setAttribute('aria-expanded','true');openMenu(b,it.sub,level+1)};b.addEventListener('click',e=>{op();if(e.detail===0)$('#menus .menu.sub:last-child')?.querySelector('button:not(:disabled)')?.focus({preventScroll:true})});if(!IS_TOUCH)b.addEventListener('mouseenter',()=>{const r=m.getBoundingClientRect();if(!toolbar||r.right-4+r.width<=innerWidth-8||r.left-r.width+4>=8)op()})}
+    else{b.addEventListener('click',()=>{closeMenus();it.on&&it.on()});if(!IS_TOUCH)b.addEventListener('mouseenter',()=>{$('#menus').querySelectorAll('.menu').forEach(x=>{if(+x.dataset.l>level)x.remove()});m.querySelectorAll('.mi.open').forEach(x=>{x.classList.remove('open');x.setAttribute('aria-expanded','false')})})}
     m.appendChild(b);
   });
   $('#menus').appendChild(m);
+  if(toolbar&&!level){placeWritingToolbarRoot(m,anchor);return}
   let x,y;
   if(anchor instanceof Element){const r=anchor.getBoundingClientRect();if(level){x=r.right-4;y=r.top-5}else{x=r.left;y=r.bottom+4}}
   else{x=anchor.x;y=anchor.y}
@@ -2756,7 +2872,7 @@ function openMenu(anchor,items,level=0,keep){
       parent.hidden=true;x=r.left;y=r.top;
       const back=document.createElement('button');back.type='button';back.className='mi';back.setAttribute('role','menuitem');back.innerHTML='<span class="mck">‹</span><span class="mlb">戻る</span>';
       const sep=document.createElement('div');sep.className='hr2';sep.setAttribute('role','separator');m.prepend(back,sep);
-      back.addEventListener('click',()=>{m.remove();parent.hidden=false;anchor.classList.remove('open');anchor.focus({preventScroll:true})});back.focus({preventScroll:true});
+      back.addEventListener('click',()=>{m.remove();parent.hidden=false;anchor.classList.remove('open');anchor.setAttribute('aria-expanded','false');anchor.focus({preventScroll:true})});back.focus({preventScroll:true});
     }else x=right?r.right-2:r.left-w+2;
   }else if(x+w>innerWidth-8)x=level&&anchor instanceof Element?anchor.getBoundingClientRect().left-w+4:innerWidth-w-8;
   const h=m.offsetHeight;
@@ -2764,7 +2880,16 @@ function openMenu(anchor,items,level=0,keep){
   m.style.left=Math.max(8,x)+'px';m.style.top=y+'px';
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu')&&!e.target.closest('[aria-haspopup]'))closeMenus()});
-function toggleMenu(btn,items){if(menuBtn===btn){closeMenus();return}openMenu(btn,items())}
+function toggleMenu(btn,items,keyboard=false){if(menuBtn===btn){closeMenus();return}openMenu(btn,items());if(keyboard)$('#menus .toolbar-menu:not(.sub)')?.querySelector('button:not(:disabled)')?.focus({preventScroll:true})}
+document.addEventListener('keydown',e=>{
+  const root=$('#menus .toolbar-menu:not(.sub)'),sub=$('#menus .toolbar-menu.sub');
+  if(!root)return;
+  writingToolbarMenuKey(e,root,sub,{
+    close:focus=>{const a=menuBtn;closeMenus();if(focus)a?.focus({preventScroll:true})},
+    back:()=>{const b=root.querySelector('.mi.open');sub?.remove();root.hidden=false;if(b){b.classList.remove('open');b.setAttribute('aria-expanded','false');b.focus({preventScroll:true})}},
+    open:b=>b.click()
+  });
+},true);
 
 $('#bDoc').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   {t:'新しい原稿',on:newDoc},
@@ -2772,23 +2897,23 @@ $('#bDoc').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   {t:'ほかのカテゴリへ移す',dis:S.cats.length<2,sub:S.cats.filter(c=>c.id!==doc()?.cat).map(c=>({t:c.name,on:()=>moveDoc(c.id)}))},
   {sep:1},
   {t:'Googleドキュメント用にコピー',on:exportGoogle},
-  {t:'note用にコピー',k:'Markdown',on:exportNote},
-  {t:'テキストでコピー',on:exportText},
+  {t:'note用にコピー',on:exportNote},
+  {t:'テキストで書き出す',on:exportText},
   {t:'PDFで書き出す',on:pdfDlg},
   {sep:1},
   {t:'以前の版',on:histDlg},
   {sep:1},
   {t:'この原稿を削除',danger:true,on:delDlg}
-]));
+],e.detail===0));
 $('#bLook').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>{const p=S.prefs;return [
   {t:'文字の大きさ',sub:[['小','s'],['中','m'],['大','l']].map(([t,v])=>({t,chk:p.fs===v,on:()=>{p.fs=v;applyPrefs();save()}}))},
   {t:'書体',sub:[['ゴシック体','sans'],['明朝体','serif']].map(([t,v])=>({t,chk:p.font===v,on:()=>{p.font=v;applyPrefs();save()}}))}
-]}));
+]},e.detail===0));
 const settingsMenu=createWritingSettingsMenu({
   version:()=>VERSION,
   anchor:()=>$('#bMore'),locked:ownerLocked,theme:()=>S.prefs.theme||'auto',
   setTheme:v=>{S.prefs.theme=v;applyPrefs();save()},
-  backup:saveBackup,restore:backupDlg,imageExport:saveImageTransfer,imageImport:()=>$('#fileImagePack').click(),
+  backup:saveBackup,restore:()=>{$('#fileBk').value='';$('#fileBk').click()},imageExport:saveImageTransfer,imageImport:()=>$('#fileImagePack').click(),
   trash:()=>V.showTrash().catch(V.err),rescue:rescueLocal,rescueLabel:'編集中の原稿を緊急退避',
   sync:syncDlg,help:helpDlg
 });
@@ -2899,7 +3024,10 @@ function convert(mdown){
 }
 function missingCount(){return [...ed.querySelectorAll('figure.im')].filter(f=>!imgBlob.has(f.dataset.img)).length}
 function exportNote(){const t=convert(true);copyText(t,'note用のMarkdownをコピーしました。noteのタイトル欄には、タイトルを別に入れてください')}
-function exportText(){copyText(convert(false),'テキストでコピーしました')}
+function exportText(){
+  const name=(titleEd.textContent.trim()||'無題').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').slice(0,80)+'.txt';
+  BAK.download(name,new Blob([convert(false)],{type:'text/plain;charset=utf-8'}));toast('テキストを書き出しました。');
+}
 function blobToDataURL(b){return new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res(null);r.readAsDataURL(b)})}
 function exportGoogle(){
   commitDoc();
@@ -3047,14 +3175,6 @@ async function saveBackup(){
     if(confirm(BAK.exportNotice(pack.manifest)))BAK.download(BAK.filename('Writer'),pack.blob);
   }catch(e){toast('バックアップを保存できません：'+e.message)}
 }
-function backupDlg(){
-  dialog({title:'バックアップから読み込む',cancel:false,
-    body:'<p>ZIP・旧JSONに対応。既存の原稿は上書き・削除しません。画像はZIP収録分のみ復元します。</p>'+
-      '<textarea id="bkIn" placeholder="旧JSONを貼り付け" aria-label="バックアップのデータ"></textarea>'+
-      '<div class="dact" style="justify-content:space-between;margin:0 -8px 0 -12px"><button type="button" id="bkFile">ファイルを選ぶ</button><button type="button" class="pri" id="bkGo">読み込む</button></div>'});
-  $('#bkFile').onclick=()=>$('#fileBk').click();
-  $('#bkGo').onclick=()=>restoreBackup($('#bkIn').value);
-}
 $('#fileBk').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)restoreBackup(f)});
 async function restoreBackup(file){
   try{
@@ -3122,7 +3242,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用・テキストでコピー、PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ等を同期。画像・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からZIP形式で保存・読み込み。旧JSONにも対応"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"],["画像データ","設定から画像データを書き出し・読み込み。画像ファイルは自動同期しない"]];
+  const rows=[["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ等を同期。画像・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からZIP形式で保存・読み込み。旧JSONにも対応"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"],["画像データ","設定から画像データを書き出し・読み込み。画像ファイルは自動同期しない"]];
   const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
   dl.el.querySelector('.x').onclick=()=>{dl.close();settingsMenu.back('help')};
 }

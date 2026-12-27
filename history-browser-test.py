@@ -16,6 +16,7 @@ pos=src.rfind('\n}',start,end) if APP=='writer' else src.rfind('})();',start,end
 assert start<pos<end
 common="""
 window.T={
+ openTrash:()=>V.showTrash(),
  trash:()=>V.trash(),rows:id=>V.rows(id),restore:k=>V.restore(k),purge:k=>V.purge(k),show:id=>V.showHistory(id),
  pin:async id=>V.lock(async()=>{await vaultFlush();await V.save(T.row(id,'fixed'),{required:true,name:'固定テスト'})}),
  fail:async id=>{const old=V.stageDelete;V.stageDelete=async()=>{throw Error('injected failure')};try{await T.remove(id)}catch(e){}finally{V.stageDelete=old}},
@@ -102,6 +103,23 @@ with sync_playwright() as p:
     js(a,'id=>T.remove(id)',id)
     assert not js(a,'id=>T.active(id)',id)
     ts=js(a,'T.trash()'); assert len(ts)==1 and 'LATEST' in json.dumps(ts),ts
+    # Actual trash rendering is independent of historic storage format.
+    js(a,'T.openTrash()')
+    trash_ui=a.locator('.history-v2-dialog')
+    trash_ui.wait_for(state='visible')
+    assert trash_ui.get_by_role('heading',name='ゴミ箱',exact=True).is_visible()
+    x=trash_ui.get_by_role('button',name='閉じる',exact=True)
+    assert x.locator('svg').count()==1 and x.evaluate("e=>getComputedStyle(e).borderTopWidth")=='0px'
+    assert trash_ui.evaluate("e=>e.spellcheck") is False
+    assert '旧方式' not in trash_ui.inner_text()
+    assert trash_ui.locator('section h3').count()==1
+    acts=trash_ui.locator('.history-v2-actions')
+    restore=acts.get_by_role('button',name='復元',exact=True); delete=acts.get_by_role('button',name='完全削除',exact=True)
+    assert restore.is_visible() and delete.is_visible()
+    assert abs(restore.bounding_box()['y']-delete.bounding_box()['y'])<=1
+    assert delete.evaluate("e=>getComputedStyle(e).color")!=restore.evaluate("e=>getComputedStyle(e).color")
+    x.click();trash_ui.wait_for(state='hidden')
+
     key=ts[0]['key'];assert any(r.get('fixed') for r in js(a,'id=>T.rows(id)',id))
     a.reload(wait_until='domcontentloaded');a.wait_for_function('T.ready()',timeout=20000);a.wait_for_timeout(500)
     assert js(a,'T.trash()')[0]['key']==key
