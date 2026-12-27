@@ -613,7 +613,7 @@ function createWritingSettingsMenu(o){
 }
 :root :is(.history-v2-dialog[open],.sheet.writing-history-panel){display:flex;flex-direction:column;gap:0}
 :root :is(.history-v2-dialog,.sheet.writing-history-panel)>*{flex-shrink:0}
-:root .history-v2-dialog{width:min(680px,calc(100vw - 32px));position:fixed;inset:calc(24px + env(safe-area-inset-top,0px)) 0 auto;margin:0 auto}
+:root dialog.history-v2-dialog[open]{width:min(680px,calc(100vw - 32px));position:fixed;inset:calc(24px + env(safe-area-inset-top,0px)) 0 auto;margin:0 auto}
 :root .history-v2-dialog::backdrop{background:var(--wu-overlay)}
 :root :is(.history-v2-dialog,.writing-history-panel) :is(header,.shead){display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
 :root :is(.history-v2-dialog,.writing-history-panel) h2{font:700 18px/1.4 var(--wu-font);margin:0}
@@ -683,7 +683,6 @@ function createWritingSettingsMenu(o){
   <button class="tb menu-icon" id="bDoc" type="button" aria-label="原稿" title="原稿" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></button>
   <button class="tb menu-icon" id="bLook" type="button" aria-label="書式" title="書式" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></button>
   <button class="tb menu-icon" id="bMore" type="button" aria-label="設定" title="設定" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
-  <span class="sp"></span>
   <span class="grow"></span>
   <div class="stats" aria-live="polite">
     <div class="col"><span><b id="sNet">0</b>文字</span><span id="sSelW" hidden>選択中 <b id="sSel">0</b>文字</span></div>
@@ -1380,7 +1379,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.14';
+const VERSION='1.41.15';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2440,7 +2439,13 @@ ed.addEventListener('click',e=>{
   if(nm){openNamePop(nm.closest('figure'));return}
   if(ms){pickFor=ms.closest('figure');$('#fileImg').click();return}
   if(fig){fig.classList.add('sel');const r=document.createRange();r.selectNode(fig);const s=getSelection();s.removeAllRanges();s.addRange(r)}
-  const a=e.target.closest('a');if(a&&(e.metaKey||e.ctrlKey)){window.open(a.href,'_blank','noopener')}
+  const a=e.target.closest('a[href]');
+  if(a){
+    e.preventDefault();
+    if(/^(https?:|mailto:)$/.test(a.protocol)&&(e.metaKey||e.ctrlKey||getSelection()?.isCollapsed!==false)){
+      window.open(a.href,'_blank','noopener,noreferrer');
+    }
+  }
   const c=e.target.closest('.cm');if(c)focusComment(c.dataset.c);
 });
 
