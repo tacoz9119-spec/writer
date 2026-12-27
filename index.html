@@ -375,9 +375,11 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .writing-settings-menu{position:fixed;z-index:65;display:flex;flex-direction:column;box-sizing:border-box;width:276px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;background:var(--paper,var(--surface,Canvas));color:var(--ink,var(--fg,CanvasText));border:1px solid var(--edge,var(--line,#CDD2D3));border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);padding:6px 0;font:400 14px/1.4 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;writing-mode:horizontal-tb}
 .writing-settings-menu[hidden]{display:none!important}
 #writingSettingsSubmenu{z-index:66;width:max-content;min-width:200px;max-width:calc(100vw - 16px)}
+#writingSettingsSubmenu[aria-label="バックアップ"]{width:276px}
 .writing-settings-menu .wsm-item{display:flex;flex:0 0 auto;align-items:center;box-sizing:border-box;width:100%;min-height:32px;gap:0;padding:5px 14px 5px 8px;margin:0;background:transparent;color:inherit;border:0;border-radius:0;cursor:pointer;font:inherit;text-align:left;white-space:normal}
 .writing-settings-menu .wsm-item:hover:not(:disabled),.writing-settings-menu .wsm-item[aria-expanded=true]{background:var(--pill,var(--hov,var(--hover,rgba(128,128,128,.12))))}
-.writing-settings-menu .wsm-item:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.writing-settings-menu .wsm-item:focus{outline:none}
+.writing-settings-menu[data-keyboard] .wsm-item:focus{outline:2px solid currentColor;outline-offset:-2px}
 .writing-settings-menu .wsm-item:disabled{opacity:.5;cursor:default}
 .wsm-check{flex:0 0 24px;text-align:center;font-size:13px}
 .wsm-label{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -404,6 +406,7 @@ function createWritingSettingsMenu(o){
   sub.setAttribute('role','menu');root.hidden=sub.hidden=true;
   document.body.append(root,sub);
   let active=null, parent=null, narrow=false;
+  function setKeyboard(on){root.toggleAttribute('data-keyboard',on);sub.toggleAttribute('data-keyboard',on)}
   const getAnchor=()=>o.anchor();
   const locked=()=>o.locked();
   function close(restore=false){
@@ -429,7 +432,8 @@ function createWritingSettingsMenu(o){
     const label=document.createElement('span');label.className='wsm-label';label.textContent=item.label;
     b.append(mark,label);
     if(item.children){const a=document.createElement('span');a.className='wsm-arrow';a.setAttribute('aria-hidden','true');a.textContent='▸';b.append(a)}
-    b.addEventListener('click',()=>{
+    b.addEventListener('click',e=>{
+      setKeyboard(e.detail===0);
       if(locked()){close();return}
       if(item.children){openSub(item,b,true);return}
       if(item.back){backSub();return}
@@ -477,10 +481,12 @@ function createWritingSettingsMenu(o){
     b?.setAttribute('aria-expanded','false');placeRoot();if(focus)b?.focus({preventScroll:true})
   }
   function isOpen(){return !root.hidden||!sub.hidden}
-  function toggle(){if(isOpen())close(true);else open()}
+  function toggle(byKey=false){setKeyboard(byKey);if(isOpen())close(byKey);else open()}
   function back(key){if(!locked())open(key)}
-  document.addEventListener('pointerdown',e=>{if(isOpen()&&!root.contains(e.target)&&!sub.contains(e.target)&&!getAnchor()?.contains(e.target))close()},true);
+  document.addEventListener('pointerdown',e=>{setKeyboard(false);if(isOpen()&&!root.contains(e.target)&&!sub.contains(e.target)&&!getAnchor()?.contains(e.target))close()},true);
+  document.addEventListener('pointermove',e=>{if(isOpen()&&(root.contains(e.target)||sub.contains(e.target)))setKeyboard(false)},true);
   document.addEventListener('keydown',e=>{
+    if(['Tab','Enter',' ','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(e.key))setKeyboard(true);
     if(!isOpen())return;
     if(locked()){close();return}
     const inSub=!sub.hidden&&sub.contains(document.activeElement),el=inSub?sub:root;
@@ -1223,7 +1229,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.6';
+const VERSION='1.41.7';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2760,7 +2766,7 @@ const settingsMenu=createWritingSettingsMenu({
   trash:()=>V.showTrash().catch(V.err),rescue:rescueLocal,rescueLabel:'編集中の原稿を緊急退避',
   sync:syncDlg,help:helpDlg
 });
-$('#bMore').addEventListener('click',()=>{closeMenus();settingsMenu.toggle()});
+$('#bMore').addEventListener('click',e=>{closeMenus();settingsMenu.toggle(e.detail===0)});
 function shortDate(t){const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')}
 
 function paintSyncDetails(status){paintCommonSettings(status)}
