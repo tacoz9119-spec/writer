@@ -334,38 +334,50 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 @media (max-width:900px){#side,#cmts{display:none}.bar{overflow-x:auto}}
 </style>
 <style id="common-management-style">
-.common-settings{--cm-line:var(--line,var(--edge,#8885));--cm-fg:var(--fg,var(--ink,CanvasText));--cm-muted:var(--muted,GrayText);--cm-surface:var(--surface,var(--paper,Canvas));--cm-danger:var(--danger,var(--accent,#b3261e))}
-.common-settings .cm-group{margin:0 0 20px}
-.common-settings .cm-group>h3{font:400 13px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--cm-muted);margin:0 0 6px;padding:0;text-align:left}
-.common-settings .cm-box{display:block;border:1px solid var(--cm-line);border-radius:8px;background:var(--cm-surface);overflow:hidden;margin:0;padding:0}
-.common-settings .cm-box>.cm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;width:100%;box-sizing:border-box;padding:9px 12px;margin:0;border:0;border-bottom:1px solid var(--cm-line);border-radius:0;background:transparent;color:var(--cm-fg);text-align:left;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
-.common-settings .cm-box>.cm-row:last-child{border-bottom:0}
+/* ミニマル：囲み枠をなくし、見出しの下の線と行間の薄い線で区切る。 */
+.common-settings{--cm-line:var(--hair,var(--rule-soft,var(--edge,#8884)));--cm-fg:var(--fg,var(--ink,CanvasText));--cm-muted:var(--muted,GrayText);--cm-danger:var(--danger,var(--accent,#b3261e));--cm-hover:var(--hov,var(--pill,var(--weak,rgba(128,128,128,.08))));--cm-select:var(--pill,var(--sel,rgba(128,128,128,.16)));--cm-row-height:34px;--cm-row-pad:10px}
+.common-settings .cm-group,:root .modal.settings.common-settings .pgroup{margin:0;gap:0}
+.common-settings .cm-group>h3,:root .modal.settings.common-settings .pgroup>h3,.sheet.panel.common-settings .pgroup>h3{font:600 13px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--cm-fg);margin:0;padding:0 0 5px;text-align:left;letter-spacing:0;border:0;border-bottom:1px solid var(--cm-fg)}
+.common-settings .cm-box,:root .common-settings .plist.cm-box{display:block;border:0;border-radius:0;background:transparent;overflow:visible;margin:0;padding:0;flex-shrink:0}
+.common-settings .cm-box>.cm-row,:root .common-settings .plist>.prow.cm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:var(--cm-row-height);width:100%;box-sizing:border-box;padding:5px var(--cm-row-pad);margin:0;border:0;border-bottom:1px solid var(--cm-line);border-radius:0;background:transparent;color:var(--cm-fg);text-align:left;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
 .common-settings .cm-box>.cm-row[hidden],.common-settings [hidden]{display:none!important}
 .common-settings button.cm-row,.common-settings label.cm-row{cursor:pointer}
-.common-settings button.cm-row:hover,.common-settings label.cm-row:hover{background:color-mix(in srgb,var(--cm-fg) 5%,transparent)}
+.common-settings button.cm-row:hover:not(:disabled),.common-settings label.cm-row:hover{background:var(--cm-hover);box-shadow:none}
 .common-settings button.cm-row:disabled{opacity:.5;cursor:default}
-.common-settings .cm-row:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
-.common-settings .cm-value{color:var(--cm-muted);text-align:right;overflow-wrap:anywhere;min-width:0}
-.common-settings .cm-label{min-width:0;overflow-wrap:anywhere}
+.common-settings .cm-row:focus-visible,.common-settings .cm-theme button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.common-settings .cm-value,.common-settings .cm-row .aux,.common-settings .cm-row .r{color:var(--cm-muted);text-align:right;overflow-wrap:anywhere;min-width:0;white-space:normal;font-size:12px;flex:0 1 auto}
+.common-settings .cm-label,.common-settings .sync-mail{min-width:0;overflow-wrap:anywhere;white-space:normal;flex:0 1 auto}
 .common-settings .cm-danger{color:var(--cm-danger)!important}
-.common-settings .cm-note{font:400 13px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--cm-muted);margin:8px 0 0;overflow-wrap:anywhere}
+.common-settings .cm-note{font:400 12px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--cm-muted);margin:6px 0 0;overflow-wrap:anywhere}
+.common-settings .cm-box>.cm-row::before,.common-settings .cm-box>.cm-row::after{content:none!important}
+.common-settings .cm-theme,.sheet.panel.common-settings .seg,:root .modal.settings.common-settings .seg.boxed{display:flex;align-items:center;flex-wrap:wrap;gap:4px;height:auto;min-height:34px;margin:0;padding:3px 0;border:0;border-bottom:1px solid var(--cm-line);border-radius:0;background:transparent;overflow:visible}
+.common-settings .cm-theme button,.sheet.panel.common-settings .seg button,:root .modal.settings.common-settings .seg.boxed button{flex:none;min-width:0;min-height:28px;height:28px;padding:0 10px;margin:0;border:0;border-radius:4px;background:transparent;color:var(--cm-fg);font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
+.common-settings #themeSel button[aria-pressed="true"],.common-settings .cm-theme button[aria-pressed="true"],.sheet.panel.common-settings .seg button[aria-pressed="true"],:root .modal.settings.common-settings .seg.boxed button[aria-pressed="true"]{background:var(--cm-select);color:var(--cm-fg);font-weight:400}
+.common-settings #themeSel button:hover:not([aria-pressed="true"]),.common-settings .cm-theme button:hover:not([aria-pressed="true"]),.sheet.panel.common-settings .seg button:hover,:root .modal.settings.common-settings .seg.boxed button:hover{background:var(--cm-hover)}
+.common-settings .cm-help,.sheet.common-settings>.cm-box,:root .modal.settings.common-settings>.cm-box{border-top:1px solid var(--cm-fg)}
+.common-settings #settings-data>.cm-group+.cm-group{margin-top:16px}
+.common-settings .sform .lst,.common-settings .sync-list,.common-settings .lgbox,.common-settings #syFields{border:0;border-bottom:1px solid var(--cm-line);border-radius:0;background:transparent;overflow:visible;box-sizing:border-box;width:100%}
+.common-settings .sform .lst .li,.common-settings .sync-list .prow,.common-settings .lgrow,.common-settings #syFields .lgrow{border-color:var(--cm-line)}
+.common-settings .sform .lst input,.common-settings .sync-list .in,.common-settings .lgbox input,.common-settings #syFields input{font-size:14px}
+.common-settings .lglinks,.common-settings .linkish{margin-top:4px}
+.common-settings .lglinks button,.common-settings button.linkish{font-size:12px!important}
+.sheet.panel.common-settings,:root .modal.settings.common-settings{gap:16px}
+.sheet.common-settings>*,.sheet.common-settings .cm-group>*,.panel.common-settings>*,.dlg.common-settings>*,.sheet.panel:has(>.common-help-table)>*{flex-shrink:0}
+#docsPanel .panel.common-settings,#scrim .dlg.common-settings{--cm-row-height:32px;--cm-row-pad:8px;width:min(360px,100%);gap:16px;max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px));overflow-y:auto;box-sizing:border-box}
+#docsPanel .panel.common-settings .pgroup,#scrim .dlg.common-settings .pgroup{gap:0}
 .common-help-table{width:100%;border-collapse:collapse;table-layout:fixed;font:400 14px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--fg,var(--ink,CanvasText))}
-.common-help-table th,.common-help-table td{padding:9px 0;vertical-align:top;text-align:left;border-bottom:1px solid var(--line,var(--edge,#8885));overflow-wrap:anywhere}
+.common-help-table th,.common-help-table td{padding:9px 0;vertical-align:top;text-align:left;border-bottom:1px solid var(--hair,var(--rule-soft,var(--edge,#8884)));overflow-wrap:anywhere}
 .common-help-table th{font-weight:400;color:var(--muted,GrayText);width:34%;padding-right:12px}
 .common-help-table tr:last-child>*{border-bottom:0}
-@media(max-width:480px){.common-settings .cm-box>.cm-row{min-height:48px;font-size:16px}.common-help-table{font-size:14px}}
+@media(pointer:coarse){.common-settings,#docsPanel .panel.common-settings,#scrim .dlg.common-settings{--cm-row-height:44px}.common-settings .cm-theme button,.sheet.panel.common-settings .seg button,:root .modal.settings.common-settings .seg.boxed button{min-height:44px;height:auto}.common-settings .sform .lst input,.common-settings .sync-list .in,.common-settings .lgbox input,.common-settings #syFields input{font-size:16px;min-height:44px}}
+@media(max-width:420px){.common-settings .cm-box>.cm-row,:root .common-settings .plist>.prow.cm-row{gap:6px}.common-settings .cm-value,.common-settings .cm-row .aux,.common-settings .cm-row .r{flex-shrink:1}}
+/* 原稿・書式・設定：既存のアイコンボタンと同じ寸法。 */
+.tools button.menu-icon,button.tb.menu-icon{display:inline-flex;align-items:center;justify-content:center;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;border:0;background:transparent;color:var(--ink,var(--fg,CanvasText));border-radius:4px}
+.tools button.menu-icon svg,button.tb.menu-icon svg{display:block;width:18px;height:18px;flex:none}
+.tools button.menu-icon:hover,button.tb.menu-icon:hover,.tools button.menu-icon[aria-expanded="true"],button.tb.menu-icon[aria-expanded="true"]{background:var(--pill,var(--hover,var(--hov,rgba(128,128,128,.10))))}
+.tools button.menu-icon:focus-visible,button.tb.menu-icon:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+@media(pointer:coarse){.tools button.menu-icon,button.tb.menu-icon{width:44px;min-width:44px;height:44px;min-height:44px}}
 
-.common-settings .cm-box>.cm-row::before,.common-settings .cm-box>.cm-row::after{content:none!important}
-.common-settings .cm-box>.cm-row:has(+ input[type=file]){border-bottom:0}
-.common-settings .sform .lst,.common-settings .sync-list,.common-settings .lgbox,.common-settings #syFields{border:1px solid var(--cm-line);border-radius:8px;background:var(--cm-surface);overflow:hidden;box-sizing:border-box;width:100%}
-.common-settings .sform .lst input,.common-settings .sync-list .in,.common-settings .lgbox input,.common-settings #syFields input{height:44px!important;min-height:44px!important;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif!important}
-.common-settings .sform .lst>.fi,.common-settings .sync-list>.sf{min-height:44px!important}
-.common-settings .lglinks,.common-settings .linkish{margin-top:8px}
-.common-settings .lglinks button,.common-settings button.linkish{font-size:13px!important}
-.common-settings .cm-box>.cm-row .cm-label{flex:0 1 auto}
-.common-settings .cm-box>.cm-row .cm-value{flex:0 1 auto}
-#docsPanel .panel.common-settings,#scrim .dlg.common-settings{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;box-sizing:border-box}
-@media(max-width:480px){.common-settings .sform .lst input,.common-settings .sync-list .in,.common-settings .lgbox input,.common-settings #syFields input{font-size:16px!important;min-height:48px!important}}
 </style>
 </head>
 <body>
@@ -393,9 +405,9 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
   <span class="sp"></span>
   <button class="ib" id="bCmt" type="button" aria-label="コメントを付ける" title="コメントを付ける（文字を選んでから）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4 3.5V16H5.5A1.5 1.5 0 0 1 4 14.5z"/></svg></button>
   <span class="sp"></span>
-  <button class="tb" id="bDoc" type="button" aria-haspopup="menu" aria-expanded="false">原稿</button>
-  <button class="tb" id="bLook" type="button" aria-haspopup="menu" aria-expanded="false">外見</button>
-  <button class="tb" id="bMore" type="button" aria-haspopup="menu" aria-expanded="false">その他</button>
+  <button class="tb menu-icon" id="bDoc" type="button" aria-label="原稿" title="原稿" aria-haspopup="menu" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></button>
+  <button class="tb menu-icon" id="bLook" type="button" aria-label="書式" title="書式" aria-haspopup="menu" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></button>
+  <button class="tb menu-icon" id="bMore" type="button" aria-label="設定" title="設定" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <span class="sp"></span>
   <button class="ib" id="bFocus" type="button" aria-label="集中モード（原稿だけを表示）" title="集中モード（原稿だけを表示）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg></button>
   <span class="grow"></span>
@@ -1094,7 +1106,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.3';
+const VERSION='1.41.4';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1365,7 +1377,7 @@ async function applyCats(r,s){
  if(catsMeta.syncFP===r.fp)return;
  if(catsMeta.dirty){
   const conflict={remote:list,fp:r.fp,remoteAt:r.parent.updatedAt};
-  await publishCats(S.cats,{...catsMeta,conflict});toast('カテゴリ・表記ルールに競合があります。「その他」から確認してください。');return;
+  await publishCats(S.cats,{...catsMeta,conflict});toast('カテゴリ・表記ルールに競合があります。「設定」から確認してください。');return;
  }
  await publishCats(list,{updatedAt:r.parent.updatedAt,remoteAt:r.parent.updatedAt,dirty:false,syncFP:r.fp});
 }
@@ -1637,10 +1649,12 @@ function syncDlg(){
     '<div class="lgbox"><input id="syMail" type="email" inputmode="email" placeholder="メールアドレス" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="メールアドレス">'+
     '<div class="lgrow"><input id="syPass" type="password" placeholder="パスワード" autocomplete="current-password" aria-label="パスワード"><button id="syGo" type="button" class="off" aria-label="ログイン" title="ログイン">'+ARROW+'</button></div></div>'+
     '<div class="lglinks"><button id="syForgot" type="button">パスワードを忘れた場合</button><button id="sySignup" type="button">新規登録</button></div><div id="syMsg" role="status"></div><p class="cm-note" id="settings-signedout"></p>';
-  body=(ownerLocked()?'':'<div id="settings-data"><section class="cm-group" ><h3>バックアップ</h3><div class="cm-box"><button type="button" class="cm-row" data-setting-action="backup">バックアップを保存</button><button type="button" class="cm-row" data-setting-action="restore">バックアップから読み込む</button></div></section><section class="cm-group" ><h3>画像データ</h3><div class="cm-box"><button type="button" class="cm-row" data-setting-action="imageExport">画像データを書き出す</button><button type="button" class="cm-row" data-setting-action="imageImport">画像データを読み込む</button></div></section><section class="cm-group" ><h3>データ管理</h3><div class="cm-box"><button type="button" class="cm-row" data-setting-action="trash">ゴミ箱</button><button type="button" class="cm-row" data-setting-action="rescue">編集中の原稿を緊急退避</button></div></section></div>')+'<section class="cm-group"><h3>同期</h3>'+body+'</section><p class="cm-note">Version '+VERSION+'</p>';
+  body=(ownerLocked()?'':'<section class="cm-group"><h3>配色</h3><div class="cm-theme" role="group" aria-label="配色">'+[['端末に合わせる','auto'],['ライト','light'],['ダーク','dark']].map(([label,v])=>'<button type="button" data-setting-theme="'+v+'" aria-pressed="'+(S.prefs.theme===v)+'">'+label+'</button>').join('')+'</div></section>'+'<div id="settings-data"><section class="cm-group" ><h3>バックアップ</h3><div class="cm-box"><button type="button" class="cm-row" data-setting-action="backup">バックアップを保存</button><button type="button" class="cm-row" data-setting-action="restore">バックアップから読み込む</button></div></section><section class="cm-group" ><h3>画像データ</h3><div class="cm-box"><button type="button" class="cm-row" data-setting-action="imageExport">画像データを書き出す</button><button type="button" class="cm-row" data-setting-action="imageImport">画像データを読み込む</button></div></section><section class="cm-group" ><h3>データ管理</h3><div class="cm-box"><button type="button" class="cm-row" data-setting-action="trash">ゴミ箱</button><button type="button" class="cm-row" data-setting-action="rescue">編集中の原稿を緊急退避</button></div></section></div>')+'<section class="cm-group"><h3>同期</h3>'+body+'</section>'+(ownerLocked()?'':'<div class="cm-box cm-help"><button type="button" class="cm-row" id="settings-help-open">ヘルプ<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5l5.5 5.5L8 15.5"/></svg></button></div>')+'<p class="cm-note">Version '+VERSION+'</p>';
   const dl=dialog({title:'設定',cancel:false,cls:'common-settings',body});
   dl.el.querySelector(".common-settings").dataset.authShape=shape;
   const q=s=>dl.el.querySelector(s);
+  dl.el.querySelectorAll('[data-setting-theme]').forEach(b=>b.onclick=()=>{if(ownerLocked())return;S.prefs.theme=b.dataset.settingTheme;applyPrefs();save();dl.el.querySelectorAll('[data-setting-theme]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.settingTheme===S.prefs.theme)))});
+  if(q('#settings-help-open'))q('#settings-help-open').onclick=()=>{if(ownerLocked())return;dl.close();helpDlg()};
   if(q('#settings-data'))q('#settings-data').onclick=e=>{
     const b=e.target.closest('[data-setting-action]');if(!b||ownerLocked())return;
     const action={backup:saveBackup,restore:backupDlg,imageExport:saveImageTransfer,imageImport:()=>$('#fileImagePack').click(),trash:()=>V.showTrash().catch(V.err),rescue:rescueLocal}[b.dataset.settingAction];
@@ -2629,18 +2643,9 @@ $('#bDoc').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
 ]));
 $('#bLook').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>{const p=S.prefs;return [
   {t:'文字の大きさ',sub:[['小','s'],['中','m'],['大','l']].map(([t,v])=>({t,chk:p.fs===v,on:()=>{p.fs=v;applyPrefs();save()}}))},
-  {t:'書体',sub:[['ゴシック体','sans'],['明朝体','serif']].map(([t,v])=>({t,chk:p.font===v,on:()=>{p.font=v;applyPrefs();save()}}))},
-  {sep:1},
-  {t:'配色',sub:[['端末に合わせる','auto'],['ライト','light'],['ダーク','dark']].map(([t,v])=>({t,chk:p.theme===v,on:()=>{p.theme=v;applyPrefs();save()}}))}
+  {t:'書体',sub:[['ゴシック体','sans'],['明朝体','serif']].map(([t,v])=>({t,chk:p.font===v,on:()=>{p.font=v;applyPrefs();save()}}))}
 ]}));
-$('#bMore').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
-  ...syncRows(),
-  {t:'ヘルプ',on:helpDlg},
-  {sep:1},
-  {cap:'Version '+VERSION,ver:1}
-]));
-/* 「その他」の同期の行（Bunpitu と同じ）：未ログインは「ログイン」、ログイン中は「今すぐ同期」「ログアウト」 */
-function syncRows(){return [{t:'設定',on:syncDlg}]}
+$('#bMore').addEventListener('click',()=>{closeMenus();syncDlg()});
 function shortDate(t){const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')}
 
 function paintSyncDetails(status){paintCommonSettings(status)}
