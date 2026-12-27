@@ -2609,7 +2609,7 @@ function openMenu(anchor,items,level=0,keep){
     if(it.sep){m.insertAdjacentHTML('beforeend','<div class="hr2"></div>');return}
     if(it.cap){m.insertAdjacentHTML('beforeend','<div class="cap'+(it.ver?' ver':'')+'">'+esc(it.cap)+'</div>');return}
     const b=document.createElement('button');b.type='button';b.className='mi'+(it.danger?' danger':'');b.setAttribute('role','menuitem');b.disabled=!!it.dis;
-    b.innerHTML='<span class="mck">'+(it.chk?'✓':'')+'</span><span class="mlb">'+esc(it.t)+'</span>'+(it.k?'<span class="mhint">'+esc(it.k)+'</span>':'')+(it.sub?'<span class="marr">▸</span>':'');
+    b.innerHTML='<span class="mck">'+(it.chk?'✓':'')+'</span><span class="mlb">'+esc(it.t)+'</span>'+(it.k?'<span class="mhint">'+esc(it.k)+'</span>':'')+(it.sub?'<span class="marr" aria-hidden="true">▸</span>':'');
     b.addEventListener('mousedown',e=>e.preventDefault());
     if(it.sub){const op=()=>{m.querySelectorAll('.mi.open').forEach(x=>x.classList.remove('open'));b.classList.add('open');openMenu(b,it.sub,level+1)};b.addEventListener('click',op);if(!IS_TOUCH)b.addEventListener('mouseenter',op)}
     else{b.addEventListener('click',()=>{closeMenus();it.on&&it.on()});if(!IS_TOUCH)b.addEventListener('mouseenter',()=>{$('#menus').querySelectorAll('.menu').forEach(x=>{if(+x.dataset.l>level)x.remove()});m.querySelectorAll('.mi.open').forEach(x=>x.classList.remove('open'))})}
