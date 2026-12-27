@@ -277,7 +277,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .dlg .x{width:32px;height:32px;border:0;border-radius:4px;background:transparent;font-size:18px;color:var(--muted)}
 .dlg .x:hover{background:var(--pill)}
 .dlg input[type=text],.dlg input[type=url],.dlg textarea{width:100%;height:32px;border:1px solid var(--edge);border-radius:5px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;padding:0 8px}
-.dlg textarea{height:120px;padding:6px 8px;resize:vertical;font-size:12px}
+.dlg textarea{height:120px;padding:6px 8px;resize:vertical;font-size:14px}
 .dlg p{margin:0;font-size:13px;line-height:1.7}
 .dlg p.delq{font-size:14px;line-height:1.6}
 .dlg .small{font-size:12px;color:var(--muted)}
@@ -2854,7 +2854,7 @@ function openMenu(anchor,items,level=0,keep){
     if(it.sep){m.insertAdjacentHTML('beforeend','<div class="hr2"></div>');return}
     if(it.cap){m.insertAdjacentHTML('beforeend','<div class="cap'+(it.ver?' ver':'')+'">'+esc(it.cap)+'</div>');return}
     const b=document.createElement('button');b.type='button';b.className='mi'+(it.danger?' danger':'');b.setAttribute('role','menuitem');b.disabled=!!it.dis;
-    b.innerHTML='<span class="mck">'+(it.chk?'✓':'')+'</span><span class="mlb">'+esc(it.t)+'</span>'+(it.k?'<span class="mhint">'+esc(it.k)+'</span>':'')+(it.sub?'<svg class="marr" viewBox="0 0 8 10" width="7" height="9" aria-hidden="true"><path d="M1 .5 7 5 1 9.5z" fill="currentColor"/></svg>':'');
+    b.innerHTML='<span class="mck" aria-hidden="true">'+(it.chk?'✓':'')+'</span><span class="mlb">'+esc(it.t)+'</span>'+(it.k?'<span class="mhint">'+esc(it.k)+'</span>':'')+(it.sub?'<svg class="marr" viewBox="0 0 8 10" width="7" height="9" aria-hidden="true"><path d="M1 .5 7 5 1 9.5z" fill="currentColor"/></svg>':'');
     b.addEventListener('mousedown',e=>e.preventDefault());
     if(it.sub){b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false');const op=()=>{m.querySelectorAll('.mi.open').forEach(x=>{x.classList.remove('open');x.setAttribute('aria-expanded','false')});b.classList.add('open');b.setAttribute('aria-expanded','true');openMenu(b,it.sub,level+1)};b.addEventListener('click',e=>{op();if(e.detail===0)$('#menus .menu.sub:last-child')?.querySelector('button:not(:disabled)')?.focus({preventScroll:true})});if(!IS_TOUCH)b.addEventListener('mouseenter',()=>{const r=m.getBoundingClientRect();if(!toolbar||r.right-4+r.width<=innerWidth-8||r.left-r.width+4>=8)op()})}
     else{b.addEventListener('click',()=>{closeMenus();it.on&&it.on()});if(!IS_TOUCH)b.addEventListener('mouseenter',()=>{$('#menus').querySelectorAll('.menu').forEach(x=>{if(+x.dataset.l>level)x.remove()});m.querySelectorAll('.mi.open').forEach(x=>{x.classList.remove('open');x.setAttribute('aria-expanded','false')})})}
@@ -2870,7 +2870,7 @@ function openMenu(anchor,items,level=0,keep){
     const parent=anchor.closest('.toolbar-menu'),r=parent.getBoundingClientRect(),right=r.right-2+w<=innerWidth-8,left=r.left-w+2>=8;
     if(!right&&!left){
       parent.hidden=true;x=r.left;y=r.top;
-      const back=document.createElement('button');back.type='button';back.className='mi';back.setAttribute('role','menuitem');back.innerHTML='<span class="mck">‹</span><span class="mlb">戻る</span>';
+      const back=document.createElement('button');back.type='button';back.className='mi';back.setAttribute('role','menuitem');back.innerHTML='<span class="mck" aria-hidden="true">‹</span><span class="mlb">戻る</span>';
       const sep=document.createElement('div');sep.className='hr2';sep.setAttribute('role','separator');m.prepend(back,sep);
       back.addEventListener('click',()=>{m.remove();parent.hidden=false;anchor.classList.remove('open');anchor.setAttribute('aria-expanded','false');anchor.focus({preventScroll:true})});back.focus({preventScroll:true});
     }else x=right?r.right-2:r.left-w+2;
