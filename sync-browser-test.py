@@ -198,6 +198,8 @@ with sync_playwright() as p:
     stamp=ev('T.status().last');assert stamp>0 and ev('T.reloadStamp()')==stamp
     # No dirty records: a timer-driven push must not move the timestamp or use the network.
     calls=ev('T.calls()');ev('T.noOpPush()');assert ev('T.calls()')==calls and ev('T.status().last')==stamp
+    assert page.locator('#bFocus,#bFocusOff').count()==0
+    assert not ev("document.documentElement.classList.contains('focus')")
     assert page.get_by_role('button',name='原稿',exact=True).locator('svg').count()==1
     assert page.get_by_role('button',name='書式',exact=True).locator('svg').count()==1
     assert page.get_by_role('button',name='設定',exact=True).locator('svg').count()==1
@@ -211,10 +213,19 @@ with sync_playwright() as p:
     page.get_by_role('button',name='ヘルプ',exact=True).click()
     assert page.locator('.common-help-table').is_visible()
     assert '設定からZIP形式' in page.locator('.common-help-table').inner_text()
+    assert '集中モード' not in page.locator('.common-help-table').inner_text()
     page.locator('#scrim .x').click()
-    page.get_by_role('button',name='設定',exact=True).click()
+    assert page.get_by_role('heading',name='設定',exact=True).is_visible()
+    assert not page.locator('.common-help-table').is_visible()
     page.get_by_role('heading',name='バックアップ',exact=True).wait_for(state='visible')
     assert page.get_by_role('heading',name='データ管理',exact=True).is_visible()
+    panel=page.locator('.common-settings')
+    assert round(panel.bounding_box()['width'])==420,panel.bounding_box()
+    size=page.viewport_size
+    page.set_viewport_size({'width':375,'height':800})
+    bounds=panel.bounding_box()
+    assert bounds and bounds['x']>=0 and bounds['x']+bounds['width']<=375 and 300<bounds['width']<420,bounds
+    page.set_viewport_size(size)
     box=page.locator('.common-settings .cm-box').first
     assert box.evaluate("e=>getComputedStyle(e).borderLeftWidth")=='0px'
     assert box.evaluate("e=>getComputedStyle(e).borderRightWidth")=='0px'
