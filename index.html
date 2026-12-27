@@ -387,12 +387,19 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .wsm-separator{flex:0 0 1px;height:1px;background:var(--edge,var(--line,#CDD2D3));margin:6px 0}
 :is(#bSet,#bDocs,#bMore,[data-act="open-settings"])[aria-expanded=true]{background:var(--pill,var(--hov,var(--hover,rgba(128,128,128,.12))))}
 @media(pointer:coarse){.writing-settings-menu{width:300px}.writing-settings-menu .wsm-item{min-height:44px}}
-/* Reference pages retain their independent scroll area and wrap both columns. */
-.common-help-table{flex:0 0 auto;width:100%;max-width:100%;table-layout:fixed}
-#helpPanel .htbl th,#helpPanel .htbl td{padding:9px 0;white-space:normal;overflow-wrap:anywhere;word-break:normal;vertical-align:top}
-#helpPanel .htbl th{width:34%;padding-right:12px}
-#helpPanel .panel,.sheet.panel:has(>.common-help-table),.modal:has(>.common-help-table),.dlg.help{max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px));overflow-y:auto;box-sizing:border-box}
-.common-help-version{font-size:12px;line-height:1.6;color:var(--muted,GrayText);margin:0;padding-top:8px;flex:0 0 auto}
+/* Common help surface: identical width, spacing and understated row separators. */
+:root :is(.ov,.overlay,.scrim,#scrim):has(> :is(.sheet,.modal,.panel,.dlg) > .common-help-table){padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:24px}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table){display:flex;flex-direction:column;box-sizing:border-box;width:min(600px,100%);max-width:600px;max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px));overflow-y:auto;padding:20px;gap:12px;border:0;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.18)}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) > :is(.phead,.top,.shead),:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) .shead{display:flex;width:100%;flex:0 0 auto;min-height:32px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;margin:0;padding:0;border:0}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) h2{margin:0;padding:0;border:0;font:400 18px/1.45 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--fg,var(--ink,CanvasText))}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) button[aria-label="閉じる"]{width:32px;height:32px;min-width:32px;min-height:32px;flex:0 0 32px;padding:0;margin:0;border:0;background:transparent;color:var(--muted,GrayText);border-radius:4px;display:inline-flex;align-items:center;justify-content:center}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) button[aria-label="閉じる"]:hover{background:var(--pill,var(--hov,var(--sunken,rgba(128,128,128,.12))))}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table{flex:0 0 auto;width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;border:0; font:400 14px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;font-feature-settings:normal;color:var(--fg,var(--ink,CanvasText))}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table :is(th,td){font:inherit;vertical-align:top;text-align:left;padding:9px 0;border:0;border-bottom:1px solid var(--hair);white-space:normal;overflow-wrap:anywhere;word-break:normal}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table th{width:34%;padding-right:12px;color:var(--muted,GrayText)}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table tr:last-child > *{border-bottom:0}
+:root :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-license{font-size:12px;line-height:1.6;color:var(--muted,GrayText);margin:0;padding:0;flex:0 0 auto}
+.writing-settings-menu .wsm-version{flex:0 0 auto;margin:4px 0 0;padding:6px 14px 4px 32px;font:400 12px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--muted,GrayText);user-select:text}
 #docsPanel .common-settings #settings-data,#docsPanel .common-settings #settings-help,#docsPanel .common-settings #settings-version,#docsPanel .common-settings #syncGroup>h3{display:none!important}
 .common-settings .cm-group>h3:only-child{display:none}
 </style>
@@ -460,7 +467,8 @@ function createWritingSettingsMenu(o){
   function open(focusKey){
     if(locked())return;
     close();const a=getAnchor();if(!a)return;
-    root.replaceChildren();items().forEach(i=>row(i,root));root.hidden=false;
+    root.replaceChildren();items().forEach(i=>row(i,root));
+    const version=document.createElement('div');version.className='wsm-version';version.setAttribute('role','presentation');version.textContent='Version '+o.version();root.append(version);root.hidden=false;
     a.setAttribute('aria-haspopup','menu');a.setAttribute('aria-expanded','true');placeRoot();
     const b=focusKey&&[...root.querySelectorAll('button')].find(x=>x.dataset.key===focusKey);
     (b||root.querySelector('button'))?.focus({preventScroll:true});
@@ -2760,6 +2768,7 @@ $('#bLook').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>{const p=
   {t:'書体',sub:[['ゴシック体','sans'],['明朝体','serif']].map(([t,v])=>({t,chk:p.font===v,on:()=>{p.font=v;applyPrefs();save()}}))}
 ]}));
 const settingsMenu=createWritingSettingsMenu({
+  version:()=>VERSION,
   anchor:()=>$('#bMore'),locked:ownerLocked,theme:()=>S.prefs.theme||'auto',
   setTheme:v=>{S.prefs.theme=v;applyPrefs();save()},
   backup:saveBackup,restore:backupDlg,imageExport:saveImageTransfer,imageImport:()=>$('#fileImagePack').click(),
@@ -3097,7 +3106,7 @@ function pdfDlg(){
 }
 function helpDlg(){
   const rows=[["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用・テキストでコピー、PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ等を同期。画像・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からZIP形式で保存・読み込み。旧JSONにも対応"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"],["画像データ","設定から画像データを書き出し・読み込み。画像ファイルは自動同期しない"]];
-  const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table><p class="common-help-version">Version '+VERSION+'</p>'});
+  const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
   dl.el.querySelector('.x').onclick=()=>{dl.close();settingsMenu.back('help')};
 }
 
