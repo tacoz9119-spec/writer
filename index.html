@@ -296,8 +296,8 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .dlg p.delq{font-size:14px;line-height:1.6}
 .dlg .small{font-size:12px;color:var(--muted)}
 .dlg table{border-collapse:collapse;font-size:13px;width:100%}
-.dlg td{padding:4px 0;border-bottom:1px solid var(--edge);vertical-align:top}
-.dlg td:first-child{width:9em;color:var(--muted)}
+.dlg th,.dlg td{padding:4px 0;border-bottom:1px solid var(--edge);vertical-align:top}
+.dlg th{width:9em;text-align:left;font-weight:400;color:var(--muted);padding-right:12px}
 .dlg.help{width:min(720px,100%)}   /* ヘルプだけ広くして、説明を1行に収め、縦長にしない */
 .dact{display:flex;justify-content:flex-end;gap:4px;margin:0 -8px -4px 0}
 .dact button{height:32px;border:0;border-radius:4px;background:transparent;font-size:14px;padding:0 12px}
@@ -306,8 +306,10 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .pop{position:fixed;z-index:65;background:var(--paper);border:1px solid var(--edge);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16);padding:8px;display:flex;flex-direction:column;gap:6px;width:280px}
 .pop input{height:32px;border:1px solid var(--accent);border-radius:5px;padding:0 8px;font:inherit;font-size:14px;background:var(--paper);color:var(--ink);outline:none}
 .pop span{font-size:12px;color:var(--muted)}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--paper);border-radius:8px;padding:8px 8px 8px 16px;font-size:13px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 24px rgba(0,0,0,.2);max-width:calc(100vw - 32px)}
-#toast button{border:0;background:transparent;color:var(--paper);font-weight:700;height:28px;padding:0 8px;border-radius:4px;text-decoration:underline}
+#toast,.history-v2-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));right:auto;transform:translateX(-50%);z-index:10001;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;margin:0;padding:8px 12px;border:0;border-radius:6px;background:#303030;color:#fff;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;box-shadow:0 4px 14px #0003;overflow-wrap:anywhere;text-align:left;pointer-events:none}
+#toast button,.history-v2-toast button{flex:none;min-height:32px;height:auto;padding:0 4px;border:0;border-radius:4px;background:transparent;color:#fff;font:600 14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;text-decoration:underline;cursor:pointer;pointer-events:auto}
+#toast button:focus-visible,.history-v2-toast button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
 .drop{outline:2px dashed var(--caret);outline-offset:6px}
 
 @media (max-width:1100px){#page{padding:40px 40px 56px}}
@@ -936,7 +938,7 @@ function make(o){
   const dead=new Map();for(const r of all)if(!o.active(r.doc)&&!ts.some(t=>t.doc===r.doc)&&!o.pending(r.doc)&&!dead.has(r.doc))dead.set(r.doc,r);
   const old=[...dead.values()];if(old.length){const g=section(d,'旧方式の削除履歴','削除日時と最新状態は確認できません。別文書としてのみ作り直します。');if(old.some(r=>!r.owner&&owner()!=='local')&&!unknown)g.append(button('所有者未確認の旧履歴を確認',()=>{if(confirm('ご自身の旧履歴である場合のみ表示してください。'))return showTrash(true)}));for(const r of old.filter(x=>unknown||x.owner||owner()==='local'))g.append(button((r.title||'無題')+'　'+new Date(r.at).toLocaleDateString('ja-JP'),async()=>{if(confirm('旧履歴から別の文書を作り直しますか？')){await lock(()=>o.restoreVersion(r,true));close()}}))}
  }
- function undoToast(t){if(undoEl)undoEl.remove();const x=el('div');x.className='history-v2-toast';x.append(el('span','ゴミ箱に移しました。'),button('元に戻す',async()=>{await restore(t.key);x.remove()}));document.body.append(x);undoEl=x;setTimeout(()=>x.remove(),10000)}
+ function undoToast(t){if(undoEl)undoEl.remove();const x=el('div');x.className='history-v2-toast';x.setAttribute('role','status');x.append(el('span','ゴミ箱に移しました。'),button('元に戻す',async()=>{await restore(t.key);x.remove()}));document.body.append(x);undoEl=x;setTimeout(()=>x.remove(),5000)}
  async function backup(){const [h,t]=await Promise.all([rows(),trash()]);return {history:h.map(x=>B.strip(x,['owner'])),trash:t.map(x=>B.strip(x,['owner']))}}
  function checkedTrash(raw){if(!B.obj(raw)||!Number.isFinite(raw.deletedAt)||raw.deletedAt<=0||!B.obj(raw.body))B.fail('ゴミ箱データが不正です。');B.id(raw.key);B.id(raw.doc);return raw}
  function incomingTrash(data){if(data.historySchema!=null&&data.historySchema!==2)B.fail('未対応の履歴・ゴミ箱形式です。');const a=B.arr(data.trash||[],'ゴミ箱'),keys=new Set();for(const x of a){checkedTrash(x);if(keys.has(x.key))B.fail('ゴミ箱のIDが重複しています。');keys.add(x.key)}return a}
@@ -1049,18 +1051,17 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 .history-v2-dialog h2,.history-v2-dialog h3{margin:0;font-size:1.1em}
 .history-v2-dialog p{font-size:.93em;margin:8px 0;line-height:1.55}
 .history-v2-dialog section{padding:12px 0;border-top:1px solid #8885}
-.history-v2-dialog button,.history-v2-toast button{font:inherit;color:CanvasText;background:Canvas;border:1px solid #8888;border-radius:8px;padding:8px 12px;cursor:pointer}
+.history-v2-dialog button{font:inherit;color:CanvasText;background:Canvas;border:1px solid #8888;border-radius:8px;padding:8px 12px;cursor:pointer}
 .history-v2-dialog button:disabled{opacity:.5}
 .history-v2-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
 .history-v2-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto}
-.history-v2-toast{position:fixed;z-index:10001;bottom:18px;left:50%;transform:translateX(-50%);background:Canvas;color:CanvasText;border:1px solid #8888;border-radius:12px;display:flex;align-items:center;gap:10px;padding:10px;box-shadow:0 5px 25px #0003}
 
 #rescueNotice{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:max(12px,env(safe-area-inset-left,0px));z-index:45;max-width:calc(100% - 24px);box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;color:var(--accent);background:var(--paper);font-size:13px}
 #rescueNotice button{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--accent);border-radius:6px;padding:5px 10px;cursor:pointer}
 </style>
 <script>
 {
-const VERSION='1.41.1';
+const VERSION='1.41.2';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2082,7 +2083,7 @@ function renderCards(){
 function card(d,ti,sn){return '<button class="card'+(d.id===S.cur?' cur':'')+'" type="button" data-id="'+d.id+'"><span class="t"><b>'+esc(ti.trim()||'（タイトルなし）')+'</b><span>'+md(d.updatedAt||d.created)+'</span></span><span class="s">'+(sn||'&nbsp;')+'</span></button>'}
 $('#cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)openDoc(b.dataset.id)});
 $('#cards').addEventListener('contextmenu',e=>{const b=e.target.closest('.card');if(!b)return;e.preventDefault();
-  openMenu({x:e.clientX,y:e.clientY},[{t:'削除…',danger:true,on:()=>delDlg(b.dataset.id)}])});
+  openMenu({x:e.clientX,y:e.clientY},[{t:'削除',danger:true,on:()=>delDlg(b.dataset.id)}])});
 $('#q').addEventListener('input',renderCards);
 $('#bAll').addEventListener('click',()=>{showAll=!showAll;renderCards()});
 $('#bNew').addEventListener('click',newDoc);
@@ -2142,8 +2143,8 @@ $('#catBtn').addEventListener('click',e=>{
   openMenu(e.currentTarget,[
     ...S.cats.map(x=>({t:x.name,chk:x.id===c.id,on:()=>switchCat(x.id)})),
     {sep:1},
-    {t:'カテゴリを追加…',on:()=>catNameDlg(null)},
-    {t:'名前を変える…',on:()=>catNameDlg(c)},
+    {t:'カテゴリを追加',on:()=>catNameDlg(null)},
+    {t:'名前を変える',on:()=>catNameDlg(c)},
     {t:'新しい原稿の書き出し先',sub:[{t:'G_Doc',chk:c.mode!=='n',on:()=>{c.mode='g';touchCats();save()}},{t:'note',chk:c.mode==='n',on:()=>{c.mode='n';touchCats();save()}}]},
     {t:'カテゴリを削除',dis:S.cats.length<2,on:()=>delCat(c)}
   ]);
@@ -2576,17 +2577,17 @@ $('#bDoc').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   {t:'Googleドキュメント用にコピー',on:exportGoogle},
   {t:'note用にコピー',k:'Markdown',on:exportNote},
   {t:'テキストでコピー',on:exportText},
-  {t:'PDFで書き出す…',on:pdfDlg},
+  {t:'PDFで書き出す',on:pdfDlg},
   {sep:1},
-  {t:'以前の版…',on:histDlg},
+  {t:'以前の版',on:histDlg},
   {t:'バックアップを保存',on:saveBackup},
-  {t:'バックアップから読み込む…',on:backupDlg},
+  {t:'バックアップから読み込む',on:backupDlg},
   {t:'画像データを書き出す',on:saveImageTransfer},
-  {t:'画像データを読み込む…',on:()=>$('#fileImagePack').click()},
-  {t:'ゴミ箱…',on:()=>V.showTrash().catch(V.err)},
+  {t:'画像データを読み込む',on:()=>$('#fileImagePack').click()},
+  {t:'ゴミ箱',on:()=>V.showTrash().catch(V.err)},
   {t:'編集中の原稿を緊急退避',on:rescueLocal,danger:saveErr==='local'},
   {sep:1},
-  {t:'この原稿を削除…',danger:true,on:delDlg}
+  {t:'この原稿を削除',danger:true,on:delDlg}
 ]));
 $('#bLook').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>{const p=S.prefs;return [
   {t:'文字の大きさ',sub:[['小','s'],['中','m'],['大','l']].map(([t,v])=>({t,chk:p.fs===v,on:()=>{p.fs=v;applyPrefs();save()}}))},
@@ -2596,15 +2597,15 @@ $('#bLook').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>{const p=
 ]}));
 $('#bMore').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   ...syncRows(),
-  {t:'ヘルプ…',on:helpDlg},
+  {t:'ヘルプ',on:helpDlg},
   {sep:1},
   {cap:'Version '+VERSION,ver:1}
 ]));
-/* 「その他」の同期の行（Bunpitu と同じ）：未ログインは「ログイン…」、ログイン中は「今すぐ同期」「ログアウト」 */
+/* 「その他」の同期の行（Bunpitu と同じ）：未ログインは「ログイン」、ログイン中は「今すぐ同期」「ログアウト」 */
 function syncRows(){
-  if(!CFG||!window.FB)return [{t:'同期…',k:'同期なし',on:syncDlg}];
-  if(!fuid)return [{t:'ログイン…',on:syncDlg}];
-  return [...(catsMeta.conflict?[{t:'カテゴリ・表記ルールの競合を確認…',on:catConflictDlg}]:[]),{t:'同期の詳細…',k:document.getElementById('saveMark').title,on:openSyncDetails},{t:'今すぐ同期',on:syncNow},{t:'ログアウト',k:userEmail||'',on:logout}];
+  if(!CFG||!window.FB)return [{t:'同期',k:'同期なし',on:syncDlg}];
+  if(!fuid)return [{t:'ログイン',on:syncDlg}];
+  return [...(catsMeta.conflict?[{t:'カテゴリ・表記ルールの競合を確認',on:catConflictDlg}]:[]),{t:'同期の詳細',k:document.getElementById('saveMark').title,on:openSyncDetails},{t:'今すぐ同期',on:syncNow},{t:'ログアウト',k:userEmail||'',on:logout}];
 }
 function shortDate(t){const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')}
 function paintSyncDetails(status){
@@ -2658,10 +2659,13 @@ function dialog({title,body,ok,onOk,focus,cancel=true,cls=''}){
   return {close,el:sc};
 }
 let toastT=null;
+function toastDelay(message,actionable=false){
+  return /できな|できません|失敗|エラー|競合|中止|見送り|不明|確認して|確認でき|注意|保護|緊急退避|ありません|してください|上限|不足|不正/.test(String(message))?6000:actionable?5000:2000;
+}
 function toast(msg,undoFn,ms){
   const t=$('#toast');t.hidden=false;t.innerHTML='<span>'+esc(msg)+'</span>'+(undoFn?'<button type="button">元に戻す</button>':'');
   if(undoFn)t.querySelector('button').onclick=()=>{t.hidden=true;undoFn()};
-  clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms||(undoFn?6000:3000));
+  clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms||toastDelay(msg,!!undoFn));
 }
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'コピーしました')}catch(e){fallbackCopy(null,t)?toast(msg||'コピーしました'):toast('コピーできませんでした')}}
 function fallbackCopy(html,text){
@@ -2928,8 +2932,8 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[['見出し','帯のH1〜H4（noteは大見出し・小見出し）。もう一度押すと本文に戻る'],['太字','⌘B。文字を「**」か「__」で囲んで半角スペースでも'],['取り消し線','帯のアイコン。文字を「~~」で囲んで半角スペースでも'],['区切り線','帯のアイコン。行の頭に「---」でも'],['リンク','⌘K。文字を選んでURLを貼り付けてもよい'],['箇条書き','行の頭に「- 」'],['番号付きリスト','行の頭に「1. 」'],['引用・表・コメント','帯のアイコン（noteモードでは表のアイコンは出ない）'],['表の行と列','表の中で右クリック。Tabで次のセル、最後のセルでTabを押すと行を足す'],['画像','帯のアイコン、貼り付け、ドラッグ。新規画像は最大横幅1,280px・長辺1,920pxを目安に軽量化して端末保存。原稿メニューから画像だけをZIPで引き継げる'],['元に戻す','⌘Z（やり直しは⇧⌘Z）'],['検索','左パネルの「検索」タブか⌘F。Enterで次、⇧Enterで前へ。置き換える語を入れて「置き換え」「すべて置き換え」'],['校正の印','校正で見つかった箇所に、本文で波線を引く（常に表示）。一覧で選んだ箇所は背景も付く'],['以前の版','「原稿」メニューの「以前の版…」。この端末に自動で残した版に戻せる'],['表記ルール','メモタブの「表記ルール」に、使わない語と使う語を1件ずつ登録すると、校正で本文と照らし合わせる'],['バックアップ','「原稿」メニューの「バックアップを保存」「バックアップから読み込む…」'],['集中モード','帯の右の四隅のアイコン。原稿だけを表示する。右上のアイコンかEscで終える'],['書き出し','「原稿」メニューの「Googleドキュメント用にコピー」「note用にコピー」「テキストでコピー」「PDFで書き出す…」'],['保存','原稿はこの端末の中に保存。ログインすると、ほかの端末と同期する（画像は同期せず、この端末の中だけに保存する）']];
-  dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
+  const rows=[["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["集中モード","帯の四隅のアイコン。右上の終了ボタンまたはEscで終了"],["書き出し","原稿メニューからGoogleドキュメント用・note用・テキストでコピー、PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ等を同期。画像・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","削除した原稿を原則30日間保管。復元・完全削除が可能"],["バックアップ","原稿メニューからZIP形式で保存・読み込み。旧JSONにも対応"]];
+  dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table>'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
 }
 
 /* ---------- 起動 ---------- */

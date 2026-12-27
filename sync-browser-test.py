@@ -176,7 +176,7 @@ with sync_playwright() as p:
     page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
     load();ev('T.start(null)');ev('T.flush()')
     initial_status=ev('T.status()');assert initial_status['text']=='最新の版を確認中…',initial_status
-    menu=ev('T.menu()');assert menu[menu.index('画像データを読み込む…')+1:menu.index('画像データを読み込む…')+3]==['ゴミ箱…','編集中の原稿を緊急退避'],menu
+    menu=ev('T.menu()');assert menu[menu.index('画像データを読み込む')+1:menu.index('画像データを読み込む')+3]==['ゴミ箱','編集中の原稿を緊急退避'],menu
     ev("T.cloudSeed('first','first body')");ev("T.cloudSeed('second','second body')");ev("T.cloudCats('remote rules')")
     ev("T.readFail('_cats',true)");ev("T.readFail('first',true)");ev("T.hold('second')")
     ev("T.notify([],[],{fromCache:true})")
