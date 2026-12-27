@@ -83,20 +83,6 @@ html.ipadapp .stats .col{display:none}
 html.ipadapp .bar{position:fixed;top:0;left:0;right:0;z-index:20;height:calc(55px + var(--bt));padding-top:var(--bt)}
 html.ipadapp .layout{margin-top:calc(55px + var(--bt));height:calc(100% - 55px - var(--bt))}
 html.ipadapp.syncwait #page{opacity:1}
-/* 集中モード：左右のパネルと帯を隠し、原稿だけを表示する。ページは幅955px（文字の大きさ「小」で1行55字）までにして中央に置く。
-   iPadのホーム画面のアプリでは、上端のぼかしを防ぐため帯を消さず、中身を隠した細い帯として残し、タイトル・今いる見出し・文字数だけを出す（Bunpitu と同じ） */
-html.focus #side,html.focus #cmts{display:none}
-html.focus:not(.ipadapp) .bar{display:none}
-html.focus:not(.ipadapp) .layout{height:100%}
-html.ipadapp{--fbh:calc(env(safe-area-inset-top,0px) + 14px + max(0px, 26px - env(safe-area-inset-top,0px)))}
-html.ipadapp.focus .bar{height:var(--fbh);padding-top:0;overflow:hidden}
-html.ipadapp.focus .bar>*:not(#topInfo){visibility:hidden}
-html.ipadapp.focus #topInfo{height:calc(14px + max(0px, 26px - env(safe-area-inset-top,0px)))}
-html.ipadapp.focus .layout{margin-top:var(--fbh);height:calc(100% - var(--fbh))}
-#bFocusOff{display:none;position:fixed;z-index:30;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 12px);width:38px;height:38px;align-items:center;justify-content:center;padding:0;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);opacity:.55}
-#bFocusOff:hover{opacity:1}#bFocusOff svg{width:18px;height:18px}
-html.focus #bFocusOff{display:inline-flex}
-html.ipadapp.focus #bFocusOff{top:calc(var(--fbh) + 8px)}
 .lgbox{display:flex;flex-direction:column;border:1px solid var(--edge);border-radius:5px;background:var(--paper);overflow:hidden}
 .lgbox:focus-within{border-color:var(--accent)}
 .lgbox input{border:0;outline:none;background:transparent;height:40px;padding:0 12px;font:inherit;font-size:14px;color:var(--ink);width:100%}
@@ -211,7 +197,7 @@ html.touch .lgbox input{font-size:16px}
 /* ページ */
 #main{flex:1 1 auto;overflow-y:auto;overflow-x:hidden}
 .row{display:flex;align-items:stretch;min-height:100%;position:relative}
-.pw{flex:1 1 auto;min-width:0;max-width:calc(955px + 32px);margin:0 auto;padding:16px 16px 40vh}   /* ページのまわりの灰色の幅は、上下左右とも16px（Bunpitu と同じ）。ページの幅は通常モードでも集中モードと同じ955pxまで（32px はページのまわりの余白）。それより広い画面では、左右の灰色の部分に均等に余りを配る */
+.pw{flex:1 1 auto;min-width:0;max-width:calc(955px + 32px);margin:0 auto;padding:16px 16px 40vh}   /* ページのまわりの灰色の幅は、上下左右とも16px（Bunpitu と同じ）。ページの幅は955pxまで（32px はページのまわりの余白）。それより広い画面では、左右の灰色の部分に均等に余りを配る */
 #page{font-feature-settings:normal;background:transparent;   /* 紙は置かない（下書きの道具として、帯・パネルと同じ面に本文を置く） */padding:48px 64px 64px;font-family:var(--f-text);font-size:var(--fs);line-height:1.9;min-height:70vh;position:relative}
 #titleEd{font-size:1.625em;font-weight:700;line-height:1.5;margin:0 0 24px;outline:none;overflow-wrap:anywhere}
 #ed{outline:none;overflow-wrap:anywhere;caret-color:var(--caret)}
@@ -361,9 +347,9 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .common-settings .sform .lst input,.common-settings .sync-list .in,.common-settings .lgbox input,.common-settings #syFields input{font-size:14px}
 .common-settings .lglinks,.common-settings .linkish{margin-top:4px}
 .common-settings .lglinks button,.common-settings button.linkish{font-size:12px!important}
-.sheet.panel.common-settings,:root .modal.settings.common-settings{gap:16px}
+.sheet.panel.common-settings,:root .modal.settings.common-settings{width:min(420px,100%);max-width:420px;box-sizing:border-box;gap:16px}
 .sheet.common-settings>*,.sheet.common-settings .cm-group>*,.panel.common-settings>*,.dlg.common-settings>*,.sheet.panel:has(>.common-help-table)>*{flex-shrink:0}
-#docsPanel .panel.common-settings,#scrim .dlg.common-settings{--cm-row-height:32px;--cm-row-pad:8px;width:min(360px,100%);gap:16px;max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px));overflow-y:auto;box-sizing:border-box}
+#docsPanel .panel.common-settings,#scrim .dlg.common-settings{--cm-row-height:32px;--cm-row-pad:8px;width:min(420px,100%);max-width:420px;gap:16px;max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px));overflow-y:auto;box-sizing:border-box}
 #docsPanel .panel.common-settings .pgroup,#scrim .dlg.common-settings .pgroup{gap:0}
 .common-help-table{width:100%;border-collapse:collapse;table-layout:fixed;font:400 14px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:var(--fg,var(--ink,CanvasText))}
 .common-help-table th,.common-help-table td{padding:9px 0;vertical-align:top;text-align:left;border-bottom:1px solid var(--hair,var(--rule-soft,var(--edge,#8884)));overflow-wrap:anywhere}
@@ -409,7 +395,6 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
   <button class="tb menu-icon" id="bLook" type="button" aria-label="書式" title="書式" aria-haspopup="menu" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></button>
   <button class="tb menu-icon" id="bMore" type="button" aria-label="設定" title="設定" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <span class="sp"></span>
-  <button class="ib" id="bFocus" type="button" aria-label="集中モード（原稿だけを表示）" title="集中モード（原稿だけを表示）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg></button>
   <span class="grow"></span>
   <div class="stats" aria-live="polite">
     <div class="col"><span><b id="sNet">0</b>文字</span><span id="sSelW" hidden>選択中 <b id="sSel">0</b>文字</span></div>
@@ -471,7 +456,6 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 <input type="file" id="fileImg" accept="image/*" hidden>
 <input type="file" id="fileImagePack" accept=".zip,application/zip" hidden>
 <input type="file" id="fileBk" accept=".zip,.json,application/zip,application/json" hidden>
-<button id="bFocusOff" type="button" aria-label="集中モードを終える" title="集中モードを終える（Esc）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/></svg></button>
 <div id="menus"></div>
 <div id="syncOwnerLock" hidden style="position:fixed;inset:0;z-index:5000;padding:32px;background:Canvas;color:CanvasText"><p id="syncOwnerMessage" role="status">読み込み中…</p><button type="button" id="syncOwnerLogin" hidden>ログイン・設定</button></div><style>body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style),body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style) *{visibility:hidden!important;pointer-events:none!important}#syncOwnerLock[hidden],#syncOwnerLogin[hidden]{display:none!important}body.sync-owner-locked #scrim{z-index:5001}</style>
 <div id="scrim" hidden></div>
@@ -1106,7 +1090,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.4';
+const VERSION='1.41.5';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1931,9 +1915,6 @@ function listCmd(cmd){
 $('#bUl').addEventListener('click',()=>listCmd('insertUnorderedList'));
 $('#bOl').addEventListener('click',()=>listCmd('insertOrderedList'));
 $('#bLink').addEventListener('click',linkDlg);
-function setFocus(on){document.documentElement.classList.toggle('focus',on);closeMenus();setTimeout(()=>{renderComments();ed.focus({preventScroll:true})},30)}
-$('#bFocus').addEventListener('click',()=>setFocus(true));
-$('#bFocusOff').addEventListener('click',()=>setFocus(false));
 function toggleQuote(){restoreRange();const b=curBlock();exec('formatBlock',b&&b.closest('blockquote')?'<p>':'<blockquote>')}
 $('#bQuote').addEventListener('click',toggleQuote);
 $('#bTable').addEventListener('click',insertTable);
@@ -2014,7 +1995,7 @@ function normalize(){
 }
 document.addEventListener('keydown',e=>{
   const m=e.metaKey||e.ctrlKey;
-  if(e.key==='Escape'){if(document.documentElement.classList.contains('focus')&&!$('#menus').children.length&&$('#scrim').hidden&&!document.querySelector('.pop'))setFocus(false);closeMenus();closePops()}
+  if(e.key==='Escape'){closeMenus();closePops()}
   if(!m)return;
   if(e.key.toLowerCase()==='f'&&!e.shiftKey&&!e.altKey){e.preventDefault();openFind();return}
   if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;
@@ -2975,8 +2956,9 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["集中モード","帯の四隅のアイコン。右上の終了ボタンまたはEscで終了"],["書き出し","原稿メニューからGoogleドキュメント用・note用・テキストでコピー、PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ等を同期。画像・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からZIP形式で保存・読み込み。旧JSONにも対応"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"],["画像データ","設定から画像データを書き出し・読み込み。画像ファイルは自動同期しない"]];
-  dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
+  const rows=[["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用・テキストでコピー、PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ等を同期。画像・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からZIP形式で保存・読み込み。旧JSONにも対応"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"],["画像データ","設定から画像データを書き出し・読み込み。画像ファイルは自動同期しない"]];
+  const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
+  dl.el.querySelector('.x').onclick=()=>{dl.close();syncDlg();$('#settings-help-open')?.focus({preventScroll:true})};
 }
 
 /* ---------- 起動 ---------- */
