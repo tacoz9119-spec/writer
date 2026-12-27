@@ -232,7 +232,7 @@ html.touch .lgbox input{font-size:16px}
 /* 右パネル：コメント（幅180px。左パネルと同じ灰色の面） */
 #cmts{flex:0 0 180px;width:180px;background:var(--bar);position:relative;padding:10px 12px}
 /* パネルの境目は、上下に16pxずつ余白をとった縦線だけ（Tebikae と同じ）。帯から下は1枚の面に見せる */
-#side::after,#cmts::before{content:"";position:absolute;top:16px;bottom:16px;width:1px;background:var(--edge);pointer-events:none}
+#side::after,#cmts::before{content:"";position:absolute;top:16px;bottom:16px;width:1px;background:var(--hair);pointer-events:none}
 #side::after{right:0}#cmts::before{left:0}
 #cmts .head{display:flex;justify-content:space-between;align-items:center;height:42px;box-sizing:border-box;margin:-10px -12px 0 -11px;padding:10px 14px 0 13px;   /* 左の1pxは境目の縦線を隠さないように空ける */
   
@@ -367,10 +367,10 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 </style>
 <style>
 /* Writing apps: minimal settings menu and toolbar rules */
-:root{--toolbar-divider:#DCE0E1}
-:root[data-theme="dark"]{--toolbar-divider:#2C3335}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--toolbar-divider:#2C3335}}
-.tsep,.tabs .tsepv,.tools .sep,.bar .sp{background:var(--toolbar-divider)}
+/* Match the existing Tebikae and Kousei pane boundary, not toolbar or content rules. */
+:root{--hair:#E6E9E9}
+:root[data-theme="dark"]{--hair:#2C3335}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--hair:#2C3335}}
 .tools button.menu-icon svg,button.tb.menu-icon svg,.bar .ib svg{width:16px;height:16px}
 .writing-settings-menu{position:fixed;z-index:65;display:flex;flex-direction:column;box-sizing:border-box;width:276px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;background:var(--paper,var(--surface,Canvas));color:var(--ink,var(--fg,CanvasText));border:1px solid var(--edge,var(--line,#CDD2D3));border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);padding:6px 0;font:400 14px/1.4 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;writing-mode:horizontal-tb}
 .writing-settings-menu[hidden]{display:none!important}
