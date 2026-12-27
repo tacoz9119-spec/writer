@@ -12,6 +12,10 @@ server=socketserver.TCPServer(('127.0.0.1',0),lambda *a,**k:Quiet(*a,directory=s
 threading.Thread(target=server.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{server.server_address[1]}'
 src=(ROOT/'index.html').read_text()
+# Read the canonical app version; do not hard-code a release number in this regression.
+version_matches=re.findall(r"\b(?:VERSION|BAK_VER)\s*=\s*['\"](\d+\.\d+\.\d+)['\"]",src)
+assert len(version_matches)==1,version_matches
+version_label='Version '+version_matches[0]
 src,n=re.subn(r'const CFG=window.WRITER_FIREBASE\|\|null;', "const CFG={projectId:'fixture'};",src)
 assert n==1
 # Accelerate only the isolated retry timer.
@@ -282,7 +286,7 @@ with sync_playwright() as p:
     assert round(menu.bounding_box()['width'])==276,menu.bounding_box()
     assert abs(menu.bounding_box()['y']-(gear.bounding_box()['y']+gear.bounding_box()['height']+4))<=1
     assert menu.locator('.wsm-label').all_text_contents()==['配色', 'バックアップ', 'データ管理', '同期', 'ヘルプ']
-    assert menu.locator('.wsm-version').inner_text()=='Version 1.41.10'
+    assert menu.locator('.wsm-version').inner_text()==version_label
     assert menu.locator('.wsm-version').evaluate("e=>e===e.parentElement.lastElementChild&&!e.matches('button,[tabindex]')")
     # Pointer-opened settings never draws a focus rectangle; keyboard navigation still does.
     assert menu.locator('.wsm-item').first.evaluate("e=>getComputedStyle(e).outlineStyle")=='none'
@@ -322,7 +326,7 @@ with sync_playwright() as p:
     help_table=page.locator('.common-help-table')
     help_table.wait_for(state='visible')
     assert '設定からZIP形式' in help_table.inner_text()
-    assert 'Version 1.41.10' not in help_table.locator('..').inner_text()
+    assert re.search(r'Version \d+\.\d+\.\d+',help_table.locator('..').inner_text()) is None
     help_style=help_table.evaluate("t=>{const p=t.parentElement,a=getComputedStyle(p),h=getComputedStyle(p.querySelector('h2')),first=getComputedStyle(t.querySelector('th')),last=getComputedStyle(t.querySelector('tr:last-child td'));return {width:Math.round(p.getBoundingClientRect().width),padding:a.padding,gap:a.gap,title:h.fontSize,weight:h.fontWeight,line:first.borderBottomWidth,color:first.borderBottomColor,last:last.borderBottomWidth,cellPadding:first.paddingTop}}")
     assert help_style=={'width':960,'padding':'20px','gap':'12px','title':'18px','weight':'400','line':'1px','color':help_style['color'],'last':'0px','cellPadding':'9px'} and help_style['color'] in ('rgb(230, 233, 233)','rgb(44, 51, 53)'),help_style
     assert not menu.is_visible()
