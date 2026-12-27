@@ -68,6 +68,7 @@ window.T={
  dropMarker:()=>tx("kv","readwrite",s=>s.delete(OWNER_KEY)),
  tryClaim:id=>ownerBinding.claim(id,"fixture@example.invalid",false,()=>true),
  repairMirror:([uid,p,approved,active])=>ownerBinding.repairMirror(uid,p,()=>active,()=>approved),
+ recoverMissing:([uid,p,proved,approved])=>ownerBinding.recoverMissing(uid,p,()=>true,async()=>proved,()=>approved),
  raceClaim:async()=>{const a=ownerBindingFactory(),b=ownerBindingFactory();await Promise.all([a.load(async()=>false),b.load(async()=>false)]);return Promise.all([a.claim("account-A","A",false,()=>true),b.claim("account-B","B",false,()=>true)])},cloud:()=>cloneF(fixture),calls:()=>cloneF(calls),
  rows:()=>S.docs,
  seed:()=>vaultRestore({id:'item',title:'fixture',cat:S.cats[0].id,mode:'n',html:'<p>alpha <span class="cm" data-c="c1">commented</span></p>',memos:[{id:'m1',t:'memo'}],comments:{c1:{t:'comment'}},created:now()},'item'),
@@ -513,6 +514,13 @@ with sync_playwright() as p:
     assert '所有者情報が見つかりません' in page.locator('#syncOwnerMessage').inner_text()
     assert ev('x=>T.repairMirror(x)',['fixture-user','fixture',True,True]) is False
     assert ev('T.marker()') is None and ev('T.mirror()') is None
+    assert ev('x=>T.recoverMissing(x)',['fixture-user','fixture',False,True]) is False
+    assert ev('x=>T.recoverMissing(x)',['fixture-user','fixture',True,False]) is None
+    assert ev('T.marker()') is None and ev('T.mirror()') is None
+    assert ev('x=>T.recoverMissing(x)',['fixture-user','fixture',True,True]) is True
+    assert ev('T.marker()')['uid']=='fixture-user' and ev('T.ownerState().locked')
+    load();assert ev('T.marker()')['uid']=='fixture-user' and ev('T.mirror()')=='fixture-user'
+    ev('x=>T.start(x)',saved);assert not ev('T.ownerState().locked')
     assert any(r['id']=='item' for r in ev('T.rows()'))
     assert not errors,errors
     c.close()
