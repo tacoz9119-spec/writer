@@ -172,6 +172,8 @@ with sync_playwright() as p:
     trashdata=lambda:js(page,'T.trash()')
     js(page,"T.seed('proofing-active','校正テスト')")
     assert {r['doc'] for r in trashdata()}==set(ids)
+    # Verify the fixture names belong to the intended IDs, not merely the number of rows.
+    assert {r['doc']:(r['body']['w']['title'] if APP=='kousei' else r['body']['title']) for r in trashdata()}==dict(zip(ids,names))
     for width,height in [(1280,900),(390,844)]:
         page.set_viewport_size({'width':width,'height':height})
         js(page,'T.openTrash()')
@@ -203,13 +205,18 @@ with sync_playwright() as p:
     js(page,'T.openTrash()');dialog.wait_for(state='visible')
     def item(name):return dialog.locator('.trash-row').filter(has=page.get_by_role('heading',name=name,exact=True))
     item(names[1]).get_by_role('button',name='復元',exact=True).click()
-    page.wait_for_function("async()=> (await T.trash()).length===2")
-    assert {r['doc'] for r in trashdata()}=={ids[0],ids[2]}
-    if not dialog.is_visible():js(page,'T.openTrash()')
+    # Restore is asynchronous: wait until the dialog is actually closed.
+    dialog.wait_for(state='hidden')
+    remaining={r['doc'] for r in trashdata()}
+    assert remaining=={ids[0],ids[2]},remaining
+    assert js(page,'id=>T.active(id)',ids[1])
+    js(page,'T.openTrash()')
     dialog.wait_for(state='visible')
     item(names[2]).get_by_role('button',name='完全削除',exact=True).click()
-    page.wait_for_function("async()=> (await T.trash()).length===1")
-    assert {r['doc'] for r in trashdata()}=={ids[0]}
+    # Purge redraws the dialog after the storage transaction completes.
+    page.wait_for_function("document.querySelectorAll('.history-v2-dialog .trash-row').length===1")
+    remaining={r['doc'] for r in trashdata()}
+    assert remaining=={ids[0]},remaining
     assert any('「'+names[2]+'」を完全削除しますか？' in d for d in dialogs),dialogs
     assert not errors,errors
     print('PASS: multi-row trash geometry, mobile stacking, named confirmation and exact restore/purge target',flush=True)
