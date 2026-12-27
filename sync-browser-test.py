@@ -67,6 +67,7 @@ window.T={
  dropMirror:()=>localStorage.removeItem(OWNER_MIRROR),setMirror:v=>localStorage.setItem(OWNER_MIRROR,v),
  dropMarker:()=>tx("kv","readwrite",s=>s.delete(OWNER_KEY)),
  tryClaim:id=>ownerBinding.claim(id,"fixture@example.invalid",false,()=>true),
+ repairMirror:([uid,p,approved,active])=>ownerBinding.repairMirror(uid,p,()=>active,()=>approved),
  raceClaim:async()=>{const a=ownerBindingFactory(),b=ownerBindingFactory();await Promise.all([a.load(async()=>false),b.load(async()=>false)]);return Promise.all([a.claim("account-A","A",false,()=>true),b.claim("account-B","B",false,()=>true)])},cloud:()=>cloneF(fixture),calls:()=>cloneF(calls),
  rows:()=>S.docs,
  seed:()=>vaultRestore({id:'item',title:'fixture',cat:S.cats[0].id,mode:'n',html:'<p>alpha <span class="cm" data-c="c1">commented</span></p>',memos:[{id:'m1',t:'memo'}],comments:{c1:{t:'comment'}},created:now()},'item'),
@@ -493,10 +494,25 @@ with sync_playwright() as p:
     assert ev('T.marker()')['uid']=='fixture-user'
     assert not page.locator('#syncOwnerLogin').is_visible()
     assert ev("T.tryClaim('other')") is False
+    assert '所有者情報が一致しません' in page.locator('#syncOwnerMessage').inner_text()
+    marker=ev('T.marker()')
+    assert ev('x=>T.repairMirror(x)',['other','fixture',True,True]) is False
+    assert ev('x=>T.repairMirror(x)',['fixture-user','wrong-project',True,True]) is False
+    assert ev('x=>T.repairMirror(x)',['fixture-user','fixture',True,False]) is False
+    assert ev('x=>T.repairMirror(x)',['fixture-user','fixture',False,True]) is None
+    assert ev('T.marker()')==marker and ev('T.mirror()')=='other'
+    assert ev('x=>T.repairMirror(x)',['fixture-user','fixture',True,True]) is True
+    assert ev('T.marker()')==marker and ev('T.mirror()')=='fixture-user'
+    assert ev('T.ownerState().locked')
+    load();assert ev('T.marker()')==marker and ev('T.ownerState().locked')
+    ev('x=>T.start(x)',saved);assert not ev('T.ownerState().locked')
     # If both old and new ownership records are lost but cloud-linked docs remain, do not guess.
     ev('T.dropMarker()');ev('T.dropMirror()');load()
     state=ev('T.ownerState()');assert state['kind']=='error' and state['reason']=='missing' and state['locked'],state
     assert ev("T.tryClaim('other')") is False and ev('T.marker()') is None
+    assert '所有者情報が見つかりません' in page.locator('#syncOwnerMessage').inner_text()
+    assert ev('x=>T.repairMirror(x)',['fixture-user','fixture',True,True]) is False
+    assert ev('T.marker()') is None and ev('T.mirror()') is None
     assert any(r['id']=='item' for r in ev('T.rows()'))
     assert not errors,errors
     c.close()

@@ -746,7 +746,7 @@ function createWritingSettingsMenu(o){
 <input type="file" id="fileImagePack" accept=".zip,application/zip" hidden>
 <input type="file" id="fileBk" accept=".zip,.json,application/zip,application/json" hidden>
 <div id="menus"></div>
-<div id="syncOwnerLock" hidden style="position:fixed;inset:0;z-index:5000;padding:32px;background:Canvas;color:CanvasText"><p id="syncOwnerMessage" role="status">読み込み中…</p><button type="button" id="syncOwnerLogin" hidden>ログイン・設定</button></div><style>body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style),body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style) *{visibility:hidden!important;pointer-events:none!important}#syncOwnerLock[hidden],#syncOwnerLogin[hidden]{display:none!important}body.sync-owner-locked #scrim{z-index:5001}</style>
+<div id="syncOwnerLock" hidden style="position:fixed;inset:0;z-index:5000;padding:32px;background:Canvas;color:CanvasText"><p id="syncOwnerMessage" role="status">読み込み中…</p><button type="button" id="syncOwnerLogin" hidden>ログイン・設定</button> <button type="button" id="syncOwnerRepair" hidden>所有者情報を確認</button></div><style>body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style),body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style) *{visibility:hidden!important;pointer-events:none!important}#syncOwnerLock[hidden],#syncOwnerLogin[hidden],#syncOwnerRepair[hidden]{display:none!important}body.sync-owner-locked #scrim{z-index:5001}</style>
 <div id="scrim" hidden></div>
 <div id="rescueNotice" hidden><span role="alert">端末に保存できません。アプリを閉じる前に退避してください。</span><button id="rescueNow" type="button">緊急退避</button></div>
 <div id="toast" hidden role="status"></div>
@@ -1380,7 +1380,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.11';
+const VERSION='1.41.12';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1543,6 +1543,21 @@ function ownerBindingFactory(){
    remember(saved);return guard();
   }catch(e){return fail('storage')}
  }
+ // Repair only the obsolete mirror when the authenticated account independently
+ // matches the durable record and the configured Firebase project. Never adopt
+ // data from a sync stamp, an unverified mirror, or a missing durable record.
+ async function repairMirror(uid,p,guard,approve){
+  if(kind!=='error'||reason!=='conflict'||!validUid(uid)||!p||p!==project()||!guard())return false;
+  try{
+   const saved=await tx('kv','readonly',s=>s.get(OWNER_KEY)),old=mirror();
+   if(!guard()||!validRec(saved)||saved.uid!==uid||saved.project!==p||!old.ok||!old.uid||old.uid===uid)return false;
+   if(!approve())return null;
+   const latest=await tx('kv','readonly',s=>s.get(OWNER_KEY)),current=mirror();
+   if(!guard()||kind!=='error'||reason!=='conflict'||p!==project()||!validRec(latest)||latest.uid!==uid||latest.project!==p||!current.ok||current.uid!==old.uid)return false;
+   localStorage.setItem(OWNER_MIRROR,uid);
+   return mirror().uid===uid;
+  }catch(e){return false}
+ }
  function mirrorChanged(){
   if(kind==='bound'){
    const old=mirror();if(old.ok&&old.uid&&old.uid!==record.uid)return fail('conflict');
@@ -1552,7 +1567,7 @@ function ownerBindingFactory(){
   }
   return kind!=='error';
  }
- return {load,claim,matches,mirrorChanged,fail,get kind(){return kind},get reason(){return reason},owner:()=>kind==='bound'?record.uid:kind==='local'?'local':'unconfirmed'};
+ return {load,claim,matches,repairMirror,mirrorChanged,fail,get kind(){return kind},get reason(){return reason},owner:()=>kind==='bound'?record.uid:kind==='local'?'local':'unconfirmed'};
 }
 const ownerBinding=ownerBindingFactory();
 let ownerClaiming=false;
@@ -1569,7 +1584,7 @@ async function historyOwnerEvidence(){
   t.oncomplete=()=>resolve(found);t.onabort=t.onerror=()=>reject(t.error||Error('履歴の所有者を確認できません。'));
  });
 }
-function ownerErrorMessage(){return ownerBinding.reason==='project'?'端末データと同期先が一致しません。データ保護のため利用を停止しています。':ownerBinding.reason==='storage'?'端末の所有者情報を確認・保存できません。データ保護のため利用を停止しています。':'端末データの所有者を確認できません。データ保護のため利用を停止しています。データは削除していません。'}
+function ownerErrorMessage(){const detail={project:'端末データと同期先が一致しません。',storage:'端末の所有者情報を読み書きできません。',conflict:'端末内の所有者情報が一致しません。',invalid:'端末内の所有者情報の形式を確認できません。',missing:'同期履歴のある端末データの所有者情報が見つかりません。'};return (detail[ownerBinding.reason]||'端末データの所有者を確認できません。')+'データ保護のため利用を停止しています。データは削除していません。'}
 
 const AS=AtomicSyncV1,SYNC_COLLECTION='writer';
 let authGeneration=0,authKnown=false,remoteWorking=false,syncEpoch=0;
@@ -1809,7 +1824,7 @@ async function checkLatest(){
 function ownerLocked(){return ownerClaiming||ownerBinding.kind==='checking'||ownerBinding.kind==='error'||ownerBinding.kind==='bound'&&(!authKnown||!ownerBinding.matches(fuid,CFG?.projectId)||auth?.currentUser?.uid!==fuid)}
 function updateOwnerLock(){
  const locked=ownerLocked(),notice=$('#syncOwnerLock'),previous=document.body.classList.contains('sync-owner-locked');document.body.classList.toggle('sync-owner-locked',locked);
- notice.hidden=!locked;$('#syncOwnerMessage').textContent=ownerBinding.kind==='error'?ownerErrorMessage():(!authKnown||ownerClaiming||ownerBinding.kind==='checking')?'読み込み中…':'この端末の原稿はアカウントに関連付けられています。元のアカウントでログインしてください。';$('#syncOwnerLogin').hidden=!locked||!authKnown||ownerClaiming||ownerBinding.kind==='checking'||ownerBinding.kind==='error';
+ notice.hidden=!locked;$('#syncOwnerMessage').textContent=ownerBinding.kind==='error'?ownerErrorMessage():(!authKnown||ownerClaiming||ownerBinding.kind==='checking')?'読み込み中…':'この端末の原稿はアカウントに関連付けられています。元のアカウントでログインしてください。';const repairable=ownerBinding.kind==='error'&&ownerBinding.reason==='conflict'&&!!auth&&!!window.FB;$('#syncOwnerLogin').hidden=!locked||!authKnown||ownerClaiming||ownerBinding.kind==='checking'||(ownerBinding.kind==='error'&&!repairable);$('#syncOwnerRepair').hidden=!locked||!authKnown||ownerClaiming||!repairable||!auth?.currentUser;
  if(locked&&!previous){$('#scrim').hidden=true;$('#scrim').innerHTML='';closeMenus()}
  for(const e of document.body.children)if(e!==notice&&e.id!=='scrim'&&!['SCRIPT','STYLE','LINK'].includes(e.tagName)){if(locked){if(!e.inert)e.dataset.ownerInert='1';e.inert=true}else if(e.dataset.ownerInert){e.inert=false;delete e.dataset.ownerInert}}
 }
@@ -1831,7 +1846,7 @@ function initFirebase(){
    if(!current())return;
    ownerClaiming=false;authKnown=true;
   if(allowed){fuid=u.uid;userEmail=u.email||'';updateOwnerLock();startSync()}
-  else{mode='signedout';setWait(false);updateOwnerLock();if(u)FB.signOut(auth).catch(()=>{})}
+  else{mode='signedout';setWait(false);updateOwnerLock();/* Owner rejection stays local; do not sign out other apps. */}
   updateSave();
  });
  }catch(e){authKnown=true;mode='local';saveErr='config';updateOwnerLock()}updateSave();
@@ -1938,7 +1953,7 @@ function syncDlg(){
     const em=q('#syMail').value.trim(),pw=q('#syPass').value;q('#syMsg').textContent='';
     if(!em||!pw){q('#syMsg').textContent='メールアドレスとパスワードを入力してください';(em?q('#syPass'):q('#syMail')).focus();return}
     try{if(kind==='signup')await FB.createUserWithEmailAndPassword(auth,em,pw);else await FB.signInWithEmailAndPassword(auth,em,pw);
-      dl.close();toast(kind==='signup'?'登録しました。同期を始めます':'ログインしました。同期を始めます')}
+      dl.close();toast(kind==='signup'?'登録しました':'ログインしました')}
     catch(e){const msg=q('#syMsg');if(msg)msg.textContent=authMsg(e)}
   };
   q('#syGo').onclick=()=>doAuth('login');
@@ -3269,7 +3284,19 @@ function helpDlg(){
 }
 
 /* ---------- 起動 ---------- */
+async function verifyOwnerMirror(){
+ const u=auth?.currentUser,gen=authGeneration,button=$('#syncOwnerRepair');
+ if(!u||!authKnown||ownerClaiming||button.disabled)return;
+ button.disabled=true;
+ try{
+  const guard=()=>authKnown&&!ownerClaiming&&authGeneration===gen&&auth?.currentUser===u;
+  const result=await ownerBinding.repairMirror(u.uid,CFG?.projectId,guard,()=>confirm('ログイン中のアカウントと端末に保存された所有者情報が一致しました。古い所有者情報だけを修復しますか？ 原稿・履歴は変更しません。'));
+  if(result===true)location.reload();
+  else if(result===false)alert('ログイン中のアカウントと端末に保存された所有者情報を安全に照合できませんでした。データは変更していません。');
+ }finally{button.disabled=false}
+}
 $('#syncOwnerLogin').onclick=()=>syncDlg();
+$('#syncOwnerRepair').onclick=verifyOwnerMirror;
 document.addEventListener('keydown',e=>{if(ownerLocked()&&!e.target.closest('#scrim,#syncOwnerLock')){e.preventDefault();e.stopImmediatePropagation()}},true);
 updateOwnerLock();
 (async()=>{
