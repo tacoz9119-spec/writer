@@ -208,7 +208,9 @@ with sync_playwright() as p:
     assert not page.get_by_role('menuitem',name='配色',exact=True).is_visible()
     # Actual toolbar and nested menu, using the production click path.
     for label in ['原稿','書式','設定']: assert page.get_by_role('button',name=label,exact=True).locator('svg').evaluate("e=>getComputedStyle(e).width")=='16px'
-    assert page.locator('.bar .sp').first.evaluate("e=>getComputedStyle(e).backgroundColor") in ('rgb(220, 224, 225)','rgb(44, 51, 53)')
+    # Pane boundaries match Tebikae; the toolbar keeps its original color.
+    colors=ev("()=>{const r=document.documentElement,old=r.getAttribute('data-theme');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const hair=getComputedStyle(r).getPropertyValue('--hair').trim();const pane=['#side','#cmts'].map((sel)=>{const e=document.querySelector(sel);const p=sel==='#cmts'?'::before':'::after';const c=getComputedStyle(e,p);return p?c.backgroundColor:c.borderRightColor});const toolbar='.bar .sp';return {hair,pane,toolbar:toolbar?getComputedStyle(document.querySelector(toolbar)).backgroundColor:null}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}")
+    assert colors==[{'hair': '#E6E9E9', 'pane': ['rgb(230, 233, 233)', 'rgb(230, 233, 233)'], 'toolbar': 'rgb(205, 210, 211)'}, {'hair': '#2C3335', 'pane': ['rgb(44, 51, 53)', 'rgb(44, 51, 53)'], 'toolbar': 'rgb(52, 60, 62)'}],colors
     gear=page.get_by_role('button',name='設定',exact=True)
     assert gear.locator('svg').evaluate("e=>getComputedStyle(e).width")=='16px'
     gear.click()
