@@ -26,7 +26,7 @@ function fixture(){
   if(lost){lost=false;throw Error('response lost')}
   return response({});
  };
- const ctx=vm.createContext({TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,crypto:webcrypto,URL,Response,AbortController,setTimeout,clearTimeout,fetch});
+ const ctx=vm.createContext({workspaceName:name=>name,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,crypto:webcrypto,URL,Response,AbortController,setTimeout,clearTimeout,fetch});
  vm.runInContext(src,ctx);const AS=ctx.AtomicSyncV1,s={project:'fixture',collection:coll,user:{uid:'fixture',getIdToken:async()=>'mock'},valid:()=>active};
  const seed=(content='old')=>{cloud.set(name,wire(name,{title:sv('fixture'),parts:{integerValue:'1'},updatedAt:{integerValue:'1'}}));cloud.set(name+'/parts/0',wire(name+'/parts/0',{text:sv(content)}))};
  return {AS,s,cloud,calls,name,seed,race:cb=>race=cb,lost:()=>lost=true,logout:()=>active=false}
@@ -63,7 +63,7 @@ function receiveFixture(){
  const calls=[],timers=new Map(),rows=new Map([['absent',{id:'absent',remoteAt:1}],['unsent',{id:'unsent',dirty:true}]]),bad=new Set(['first']);
  let timer=0;const el={dataset:{},setAttribute(){}},mark={dataset:{},setAttribute(){}};
  const storage=new Map();let clock=1800000000000;
- const user={uid:'fixture'},catsMeta={dirty:false,remoteAt:0},context=vm.createContext({
+ const user={uid:'fixture'},catsMeta={dirty:false,remoteAt:0},context=vm.createContext({workspaceName:name=>name,
   console,Date:{now:()=>++clock},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},paintSyncDetails(){},schedulePush(){},ownerBinding:{matches:()=>true},CFG:{projectId:'fixture'},SYNC_COLLECTION:coll,fuid:user.uid,auth:{currentUser:user},mode:'online',now:()=>Date.now(),S:{get docs(){return [...rows.values()]}},catsMeta,
   localPending:false,savingLocal:0,saveErr:null,pushing:false,lastSync:0,syncWait:false,
   unsubRemote:null,pushT:0,AS:{valid:s=>{if(!s.valid())throw Error('invalid session')},read:async(s,id)=>{calls.push(id);if(bad.has(id))throw Error('receive failed');return id==='absent'?null:{id}}},
