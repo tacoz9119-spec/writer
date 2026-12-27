@@ -69,6 +69,7 @@ window.T={
  tryClaim:id=>ownerBinding.claim(id,"fixture@example.invalid",false,()=>true),
  repairMirror:([uid,p,approved,active])=>ownerBinding.repairMirror(uid,p,()=>active,()=>approved),
  recoverMissing:([uid,p,proved,approved])=>ownerBinding.recoverMissing(uid,p,()=>true,async()=>proved,()=>approved),
+ freshArea:uid=>createFreshWorkspace(uid,"fixture",()=>true), route:()=>readRecoveryRoute(), dropRoute:()=>localStorage.removeItem(RECOVERY_ROUTE_KEY), areaNames:async()=>[idb.name,(await histOpen()).name],
  raceClaim:async()=>{const a=ownerBindingFactory(),b=ownerBindingFactory();await Promise.all([a.load(async()=>false),b.load(async()=>false)]);return Promise.all([a.claim("account-A","A",false,()=>true),b.claim("account-B","B",false,()=>true)])},cloud:()=>cloneF(fixture),calls:()=>cloneF(calls),
  rows:()=>S.docs,
  seed:()=>vaultRestore({id:'item',title:'fixture',cat:S.cats[0].id,mode:'n',html:'<p>alpha <span class="cm" data-c="c1">commented</span></p>',memos:[{id:'m1',t:'memo'}],comments:{c1:{t:'comment'}},created:now()},'item'),
@@ -521,6 +522,19 @@ with sync_playwright() as p:
     assert ev('T.marker()')['uid']=='fixture-user' and ev('T.ownerState().locked')
     load();assert ev('T.marker()')['uid']=='fixture-user' and ev('T.mirror()')=='fixture-user'
     ev('x=>T.start(x)',saved);assert not ev('T.ownerState().locked')
+    old_names=ev('T.areaNames()');old_marker=ev('T.marker()')
+    assert any(r['id']=='item' for r in ev('T.rows()'))
+    assert ev("T.freshArea('fixture-user')") is True
+    route=ev('T.route()');assert route['uid']=='fixture-user' and route['project']=='fixture'
+    load();assert ev('T.marker()')==old_marker and ev('T.ownerState().locked')
+    new_names=ev('T.areaNames()');assert all(a!=b for a,b in zip(old_names,new_names))
+    assert not any(r['id']=='item' for r in ev('T.rows()'))
+    ev('x=>T.start(x)',saved);assert not ev('T.ownerState().locked')
+    ev('T.sync()');assert any(r['id']=='item' for r in ev('T.rows()'))
+    assert ev("T.freshArea('other')") is False
+    ev('T.dropRoute()');load()
+    assert ev('T.areaNames()')==old_names and ev('T.marker()')==old_marker
+    assert any(r['id']=='item' for r in ev('T.rows()'))
     assert any(r['id']=='item' for r in ev('T.rows()'))
     assert not errors,errors
     c.close()

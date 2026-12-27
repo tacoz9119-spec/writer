@@ -746,7 +746,7 @@ function createWritingSettingsMenu(o){
 <input type="file" id="fileImagePack" accept=".zip,application/zip" hidden>
 <input type="file" id="fileBk" accept=".zip,.json,application/zip,application/json" hidden>
 <div id="menus"></div>
-<div id="syncOwnerLock" hidden style="position:fixed;inset:0;z-index:5000;padding:32px;background:Canvas;color:CanvasText"><p id="syncOwnerMessage" role="status">読み込み中…</p><button type="button" id="syncOwnerLogin" hidden>ログイン・設定</button> <button type="button" id="syncOwnerRepair" hidden>所有者情報を確認</button></div><style>body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style),body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style) *{visibility:hidden!important;pointer-events:none!important}#syncOwnerLock[hidden],#syncOwnerLogin[hidden],#syncOwnerRepair[hidden]{display:none!important}body.sync-owner-locked #scrim{z-index:5001}</style>
+<div id="syncOwnerLock" hidden style="position:fixed;inset:0;z-index:5000;padding:32px;background:Canvas;color:CanvasText"><p id="syncOwnerMessage" role="status">読み込み中…</p><button type="button" id="syncOwnerLogin" hidden>ログイン・設定</button> <button type="button" id="syncOwnerRepair" hidden>所有者情報を確認</button> <button type="button" id="syncOwnerFresh" hidden>クラウドのデータで再開</button><div id="syncOwnerFreshConfirm" hidden><p>現在の端末データは別の保存領域に保持します。クラウドの原稿を読み直します。端末の履歴・ゴミ箱・画像ファイルは引き継がれません。</p><button type="button" id="syncOwnerFreshGo">再開する</button> <button type="button" id="syncOwnerFreshCancel">キャンセル</button><p id="syncOwnerFreshStatus" role="status"></p></div></div><style>body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style),body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style) *{visibility:hidden!important;pointer-events:none!important}#syncOwnerLock[hidden],#syncOwnerLogin[hidden],#syncOwnerRepair[hidden],#syncOwnerFresh[hidden],#syncOwnerFreshConfirm[hidden]{display:none!important}body.sync-owner-locked #scrim{z-index:5001}</style>
 <div id="scrim" hidden></div>
 <div id="rescueNotice" hidden><span role="alert">端末に保存できません。アプリを閉じる前に退避してください。</span><button id="rescueNow" type="button">緊急退避</button></div>
 <div id="toast" hidden role="status"></div>
@@ -1380,7 +1380,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.13';
+const VERSION='1.41.14';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1393,7 +1393,26 @@ const ICON_IMG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 
 /* ---------- 保存（端末の中：原稿ごとに保存） ---------- */
 let idb=null;const memImgs=new Map();
-function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open('writer-app',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('docs',{keyPath:'id'});d.createObjectStore('kv');d.createObjectStore('imgs')};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
+const RECOVERY_ROUTE_KEY='fresh-sync-workspace-v1-Writer';
+function readRecoveryRoute(){
+ try{const r=JSON.parse(localStorage.getItem(RECOVERY_ROUTE_KEY)||'null');return r?.v===1&&typeof r.id==='string'&&/^[a-f0-9-]{36}$/.test(r.id)&&typeof r.uid==='string'&&!!r.uid&&typeof r.project==='string'&&!!r.project?r:null}catch(e){return null}
+}
+const RECOVERY_ROUTE=readRecoveryRoute();
+const workspaceName=(base,route=RECOVERY_ROUTE)=>route?base+'-recovery-'+route.id:base;
+async function createFreshWorkspace(uid,p,guard){
+ if(!uid||!p||RECOVERY_ROUTE||readRecoveryRoute()||!guard())return false;
+ const route={v:1,id:crypto.randomUUID(),uid,project:p};
+ let db=null;
+ try{
+  db=await idbOpen(workspaceName('writer-app',route));if(!db||!guard())return false;
+  // add (not put) ensures a collision cannot overwrite an existing owner.
+  const saved=await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite'),st=t.objectStore('kv');st.add({v:1,uid,project:p},'owner-binding-v1');t.oncomplete=()=>res(true);t.onabort=t.onerror=()=>rej(t.error||Error('保存領域を作成できません。'))});
+  if(!saved||!guard()||readRecoveryRoute())return false;
+  localStorage.setItem(RECOVERY_ROUTE_KEY,JSON.stringify(route));
+  return readRecoveryRoute()?.id===route.id;
+ }catch(e){return false}finally{if(db)db.close()}
+}
+function idbOpen(name=workspaceName('writer-app')){return new Promise(res=>{try{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('docs',{keyPath:'id'});d.createObjectStore('kv');d.createObjectStore('imgs')};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
 function tx(st,rw,fn){if(!idb)return Promise.resolve(undefined);return new Promise((res,rej)=>{try{const t=idb.transaction(st,rw),q=fn(t.objectStore(st));let out;if(q)q.onsuccess=()=>{out=q.result};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}catch(e){rej(e)}})}
 const idbGet=(st,k)=>tx(st,'readonly',s=>s.get(k)).catch(()=>undefined);
 const idbPut=(st,k,v)=>tx(st,'readwrite',s=>s.put(v,k)).then(()=>!!idb,()=>false);
@@ -1476,7 +1495,7 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>re
 function schedulePush(ms){clearTimeout(pushT);if(mode==='online')pushT=setTimeout(pushAll,ms||0)}
 /* Owner association lives beside the documents. The old LocalStorage key is
    only a migration/mirror, never the sole authorization after association. */
-const OWNER_KEY='owner-binding-v1',OWNER_MIRROR='backup-owner-v1-'+'Writer';
+const OWNER_KEY='owner-binding-v1',OWNER_MIRROR=workspaceName('backup-owner-v1-'+'Writer');
 function ownerBindingFactory(){
  let kind='checking',record=null,reason='';
  const validUid=x=>typeof x==='string'&&x.length>0&&x.length<=128&&x!=='local'&&x!=='unconfirmed';
@@ -1649,7 +1668,7 @@ let remoteReady=false,remotePending=0,remoteListenError=null,remoteRetryT=0,remo
 const remoteErrors=new Map();
 const RECEIVE_RETRY=20000;
 function receiveComplete(){return remoteReady&&!remotePending&&!remoteWorking&&!remoteListenError&&!remoteErrors.size}
-const SYNC_STAMP_KEY='sync-confirmed-v1-Writer';
+const SYNC_STAMP_KEY=workspaceName('sync-confirmed-v1-Writer');
 let lastSyncRecord=null,manualSyncBusy=false,manualRequest=null;
 function currentSyncIdentity(){return authKnown&&fuid&&auth?.currentUser?.uid===fuid&&CFG?.projectId&&ownerBinding.matches(fuid,CFG.projectId)?{uid:fuid,project:CFG.projectId}:null}
 function sameSyncIdentity(a,b){return !!a&&!!b&&a.uid===b.uid&&a.project===b.project}
@@ -1881,7 +1900,7 @@ async function checkLatest(){
 function ownerLocked(){return ownerClaiming||ownerBinding.kind==='checking'||ownerBinding.kind==='error'||ownerBinding.kind==='bound'&&(!authKnown||!ownerBinding.matches(fuid,CFG?.projectId)||auth?.currentUser?.uid!==fuid)}
 function updateOwnerLock(){
  const locked=ownerLocked(),notice=$('#syncOwnerLock'),previous=document.body.classList.contains('sync-owner-locked');document.body.classList.toggle('sync-owner-locked',locked);
- notice.hidden=!locked;$('#syncOwnerMessage').textContent=ownerBinding.kind==='error'?ownerErrorMessage():(!authKnown||ownerClaiming||ownerBinding.kind==='checking')?'読み込み中…':'この端末の原稿はアカウントに関連付けられています。元のアカウントでログインしてください。';const repairable=ownerBinding.kind==='error'&&['conflict','missing'].includes(ownerBinding.reason)&&!!auth&&!!window.FB;$('#syncOwnerLogin').hidden=!locked||!authKnown||ownerClaiming||ownerBinding.kind==='checking'||(ownerBinding.kind==='error'&&!repairable);$('#syncOwnerRepair').hidden=!locked||!authKnown||ownerClaiming||!repairable||!auth?.currentUser;
+ notice.hidden=!locked;$('#syncOwnerMessage').textContent=ownerBinding.kind==='error'?ownerErrorMessage():(!authKnown||ownerClaiming||ownerBinding.kind==='checking')?'読み込み中…':'この端末の原稿はアカウントに関連付けられています。元のアカウントでログインしてください。';const repairable=ownerBinding.kind==='error'&&['conflict','missing'].includes(ownerBinding.reason)&&!!auth&&!!window.FB;$('#syncOwnerLogin').hidden=!locked||!authKnown||ownerClaiming||ownerBinding.kind==='checking'||(ownerBinding.kind==='error'&&!repairable);$('#syncOwnerRepair').hidden=!locked||!authKnown||ownerClaiming||!repairable||!auth?.currentUser;const freshAvailable=locked&&authKnown&&!ownerClaiming&&!RECOVERY_ROUTE&&ownerBinding.kind==='error'&&['missing','conflict','invalid','project'].includes(ownerBinding.reason)&&!!auth?.currentUser;$('#syncOwnerFresh').hidden=!freshAvailable;if(!freshAvailable)$('#syncOwnerFreshConfirm').hidden=true;
  if(locked&&!previous){$('#scrim').hidden=true;$('#scrim').innerHTML='';closeMenus()}
  for(const e of document.body.children)if(e!==notice&&e.id!=='scrim'&&!['SCRIPT','STYLE','LINK'].includes(e.tagName)){if(locked){if(!e.inert)e.dataset.ownerInert='1';e.inert=true}else if(e.dataset.ownerInert){e.inert=false;delete e.dataset.ownerInert}}
 }
@@ -1942,7 +1961,7 @@ const HIST_WHY={open:'開いたとき',remote:'別の端末の変更を受け取
 let hdb=null,hLastAt=0,hLastVer=-1;
 function histOpen(){
   if(hdb)return Promise.resolve(hdb);
-  return new Promise((res,rej)=>{let r;try{r=indexedDB.open('writer-history',2)}catch(e){rej(e);return}
+  return new Promise((res,rej)=>{let r;try{r=indexedDB.open(workspaceName('writer-history'),2)}catch(e){rej(e);return}
     r.onupgradeneeded=()=>HistoryV2.upgrade(r.result);r.onblocked=()=>rej(Error('別のタブを閉じてください。'));
     r.onsuccess=()=>{hdb=r.result;res(hdb)};r.onerror=()=>rej(r.error)});
 }
@@ -3356,6 +3375,21 @@ async function verifyOwnerMirror(){
 }
 $('#syncOwnerLogin').onclick=()=>syncDlg();
 $('#syncOwnerRepair').onclick=verifyOwnerMirror;
+$('#syncOwnerFresh').onclick=()=>{$('#syncOwnerFreshConfirm').hidden=false;$('#syncOwnerFreshStatus').textContent=''};
+$('#syncOwnerFreshCancel').onclick=()=>{$('#syncOwnerFreshConfirm').hidden=true;$('#syncOwnerFreshStatus').textContent=''};
+$('#syncOwnerFreshGo').onclick=async()=>{
+ const u=auth?.currentUser,gen=authGeneration;
+ if(!u||!authKnown||ownerClaiming||RECOVERY_ROUTE||!ownerLocked()||ownerBinding.kind!=='error'||$('#syncOwnerFreshGo').disabled)return;
+ const guard=()=>authKnown&&!ownerClaiming&&authGeneration===gen&&auth?.currentUser===u&&ownerLocked()&&ownerBinding.kind==='error';
+ $('#syncOwnerFreshGo').disabled=true;$('#syncOwnerFreshCancel').disabled=true;$('#syncOwnerFreshStatus').textContent='新しい保存領域を準備中…';
+ try{
+  await u.getIdToken();
+  if(!guard()||!await createFreshWorkspace(u.uid,CFG?.projectId,guard)){$('#syncOwnerFreshStatus').textContent='新しい保存領域を作成できませんでした。元の端末データは変更していません。';return}
+  location.reload();
+ }catch(e){$('#syncOwnerFreshStatus').textContent='新しい保存領域を作成できませんでした。元の端末データは変更していません。'}
+ finally{$('#syncOwnerFreshGo').disabled=false;$('#syncOwnerFreshCancel').disabled=false}
+};
+
 document.addEventListener('keydown',e=>{if(ownerLocked()&&!e.target.closest('#scrim,#syncOwnerLock')){e.preventDefault();e.stopImmediatePropagation()}},true);
 updateOwnerLock();
 (async()=>{
