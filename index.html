@@ -372,7 +372,14 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 :root[data-theme="dark"]{--hair:#2C3335}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--hair:#2C3335}}
 .tools button.menu-icon svg,button.tb.menu-icon svg,.bar .ib svg{width:16px;height:16px}
-.writing-settings-menu{position:fixed;z-index:65;display:flex;flex-direction:column;box-sizing:border-box;width:276px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;background:var(--paper,var(--surface,Canvas));color:var(--ink,var(--fg,CanvasText));border:1px solid var(--edge,var(--line,#CDD2D3));border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);padding:6px 0;font:400 14px/1.4 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;writing-mode:horizontal-tb}
+:root{--writing-toolbar-menu-width:276px}
+.menu.toolbar-menu,html.touch .menu.toolbar-menu{box-sizing:border-box;width:var(--writing-toolbar-menu-width);min-width:0;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto}
+.menu.toolbar-menu[hidden]{display:none!important}
+.menu.toolbar-menu .mi{box-sizing:border-box;flex:0 0 auto}
+.menu.toolbar-menu.sub .mi{height:auto;min-height:32px;white-space:normal;padding-top:5px;padding-bottom:5px}
+html.touch .menu.toolbar-menu.sub .mi{min-height:40px}
+.menu.toolbar-menu.sub .mlb{white-space:normal;overflow-wrap:anywhere;overflow:visible}
+.writing-settings-menu{position:fixed;z-index:65;display:flex;flex-direction:column;box-sizing:border-box;width:var(--writing-toolbar-menu-width);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;background:var(--paper,var(--surface,Canvas));color:var(--ink,var(--fg,CanvasText));border:1px solid var(--edge,var(--line,#CDD2D3));border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);padding:6px 0;font:400 14px/1.4 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;writing-mode:horizontal-tb}
 .writing-settings-menu[hidden]{display:none!important}
 #writingSettingsSubmenu{z-index:66}
 .writing-settings-menu .wsm-item{display:flex;flex:0 0 auto;align-items:center;box-sizing:border-box;width:100%;min-height:32px;gap:0;padding:5px 14px 5px 8px;margin:0;background:transparent;color:inherit;border:0;border-radius:0;cursor:pointer;font:inherit;text-align:left;white-space:normal}
@@ -1237,7 +1244,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.8';
+const VERSION='1.41.9';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2726,14 +2733,15 @@ function closeMenus(){$('#menus').innerHTML='';if(menuBtn){menuBtn.setAttribute(
 function openMenu(anchor,items,level=0,keep){
   if(!level){closeMenus();if(anchor instanceof Element&&anchor.classList.contains('tb')){menuBtn=anchor;anchor.setAttribute('aria-expanded','true')}}
   else{$('#menus').querySelectorAll('.menu').forEach(m=>{if(+m.dataset.l>=level)m.remove()})}
-  const m=document.createElement('div');m.className='menu'+(level?' sub':'')+(anchor instanceof Element?'':' ctx');m.setAttribute('role','menu');m.dataset.l=level;
+  const toolbar=anchor instanceof Element&&(level?!!anchor.closest('.toolbar-menu'):['bDoc','bLook'].includes(anchor.id));
+  const m=document.createElement('div');m.className='menu'+(level?' sub':'')+(anchor instanceof Element?'':' ctx')+(toolbar?' toolbar-menu':'');m.setAttribute('role','menu');m.dataset.l=level;
   items.forEach(it=>{
     if(it.sep){m.insertAdjacentHTML('beforeend','<div class="hr2"></div>');return}
     if(it.cap){m.insertAdjacentHTML('beforeend','<div class="cap'+(it.ver?' ver':'')+'">'+esc(it.cap)+'</div>');return}
     const b=document.createElement('button');b.type='button';b.className='mi'+(it.danger?' danger':'');b.setAttribute('role','menuitem');b.disabled=!!it.dis;
     b.innerHTML='<span class="mck">'+(it.chk?'✓':'')+'</span><span class="mlb">'+esc(it.t)+'</span>'+(it.k?'<span class="mhint">'+esc(it.k)+'</span>':'')+(it.sub?'<span class="marr" aria-hidden="true">▸</span>':'');
     b.addEventListener('mousedown',e=>e.preventDefault());
-    if(it.sub){const op=()=>{m.querySelectorAll('.mi.open').forEach(x=>x.classList.remove('open'));b.classList.add('open');openMenu(b,it.sub,level+1)};b.addEventListener('click',op);if(!IS_TOUCH)b.addEventListener('mouseenter',op)}
+    if(it.sub){const op=()=>{m.querySelectorAll('.mi.open').forEach(x=>x.classList.remove('open'));b.classList.add('open');openMenu(b,it.sub,level+1)};b.addEventListener('click',op);if(!IS_TOUCH)b.addEventListener('mouseenter',()=>{const r=m.getBoundingClientRect();if(!toolbar||r.right-4+r.width<=innerWidth-8||r.left-r.width+4>=8)op()})}
     else{b.addEventListener('click',()=>{closeMenus();it.on&&it.on()});if(!IS_TOUCH)b.addEventListener('mouseenter',()=>{$('#menus').querySelectorAll('.menu').forEach(x=>{if(+x.dataset.l>level)x.remove()});m.querySelectorAll('.mi.open').forEach(x=>x.classList.remove('open'))})}
     m.appendChild(b);
   });
@@ -2741,8 +2749,17 @@ function openMenu(anchor,items,level=0,keep){
   let x,y;
   if(anchor instanceof Element){const r=anchor.getBoundingClientRect();if(level){x=r.right-4;y=r.top-5}else{x=r.left;y=r.bottom+4}}
   else{x=anchor.x;y=anchor.y}
-  const w=m.offsetWidth,h=m.offsetHeight;
-  if(x+w>innerWidth-8)x=level&&anchor instanceof Element?anchor.getBoundingClientRect().left-w+4:innerWidth-w-8;
+  const w=m.offsetWidth;
+  if(toolbar&&level){
+    const parent=anchor.closest('.toolbar-menu'),r=parent.getBoundingClientRect(),right=r.right-2+w<=innerWidth-8,left=r.left-w+2>=8;
+    if(!right&&!left){
+      parent.hidden=true;x=r.left;y=r.top;
+      const back=document.createElement('button');back.type='button';back.className='mi';back.setAttribute('role','menuitem');back.innerHTML='<span class="mck">‹</span><span class="mlb">戻る</span>';
+      const sep=document.createElement('div');sep.className='hr2';sep.setAttribute('role','separator');m.prepend(back,sep);
+      back.addEventListener('click',()=>{m.remove();parent.hidden=false;anchor.classList.remove('open');anchor.focus({preventScroll:true})});back.focus({preventScroll:true});
+    }else x=right?r.right-2:r.left-w+2;
+  }else if(x+w>innerWidth-8)x=level&&anchor instanceof Element?anchor.getBoundingClientRect().left-w+4:innerWidth-w-8;
+  const h=m.offsetHeight;
   if(y+h>innerHeight-8)y=Math.max(8,innerHeight-h-8);
   m.style.left=Math.max(8,x)+'px';m.style.top=y+'px';
 }
