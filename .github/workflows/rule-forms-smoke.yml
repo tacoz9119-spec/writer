@@ -1,0 +1,33 @@
+name: Rule forms targeted Chrome test
+on:
+  push:
+    branches: [codex/rule-forms-smoke-20261229]
+permissions:
+  contents: read
+jobs:
+  rule-forms:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: review
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: tacoz9119-spec/bunpitu
+          ref: 2d44d3c43615e534390b1e42a8af79cb87a00560
+          path: bunpitu
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: tacoz9119-spec/writer
+          ref: deb157cf2b57e7cc9cff6ac8bf06e6e88a26366e
+          path: writer
+          persist-credentials: false
+      - name: One targeted test (installed Chrome)
+        run: |
+          google-chrome --version
+          python3 -m venv .testvenv
+          .testvenv/bin/pip -q install playwright==1.66.1
+          .testvenv/bin/python review/review-rules.py
