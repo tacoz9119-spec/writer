@@ -1141,14 +1141,24 @@ g.WriterImageV1={prepare,dimensions,formatInfo,MAX_WIDTH,MAX_EDGE,TARGET};
 (function(g){
 'use strict';
 const DAY=864e5;
+async function cleanupNow(){
+ try{
+  const url=new URL(location.href);
+  if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))return null;
+  url.hash='';url.search='';url.searchParams.set('_history_time',crypto.randomUUID());
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  try{
+   const r=await fetch(url.href,{method:'HEAD',cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
+   if(!r.ok||r.redirected||r.url!==url.href)return null;
+   const server=Date.parse(r.headers.get('Date')||''),local=Date.now();
+   return Number.isFinite(server)&&server>0&&Number.isFinite(local)&&local>0?Math.min(server-1000,local):null;
+  }finally{clearTimeout(timer)}
+ }catch(e){return null}
+}
 function make(o){
- const B=g.BackupV1;let busy=false,ui=null,undoEl=null,clockStart=Date.now(),mono=performance.now(),clock={seen:clockStart,suspect:false};
+ const B=g.BackupV1;let busy=false,ui=null,undoEl=null;
  const owner=()=>{if(o.owner)return o.owner();try{return localStorage.getItem('backup-owner-v1-'+o.app)||'local'}catch(e){return 'local'}};
  const visible=x=>!x.owner||x.owner==='local'||x.owner===owner();
- const clockKey='history-v2-clock-'+o.app;
- function writeClock(suspect){try{clock={seen:suspect?clock.seen:Date.now(),suspect:!!suspect};localStorage.setItem(clockKey,JSON.stringify(clock))}catch(e){clock.suspect=true}}
- try{let c=JSON.parse(localStorage.getItem(clockKey)||'null'),n=Date.now();if(c&&c.seen){clock=c;writeClock(c.suspect||n<c.seen-300000||n-c.seen>7*DAY)}else writeClock(false)}catch(e){clock.suspect=true}
- function clockOK(){try{const c=JSON.parse(localStorage.getItem(clockKey)||'null');return c&&!c.suspect&&!clock.suspect&&Math.abs(Date.now()-clockStart-(performance.now()-mono))<300000}catch(e){return false}}
  const sort=(a,b)=>b.at-a.at||b.k-a.k;
  const day=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
  function retained(list,now){let n=0;const days=new Set(),keep=new Set();for(const x of list.slice().sort(sort)){if(x.fixed||x.at>now){keep.add(x.k);continue}if(n++<5){keep.add(x.k);continue}if(now-x.at<=30*DAY&&!days.has(day(x.at))){days.add(day(x.at));keep.add(x.k)}}return keep}
@@ -1164,18 +1174,31 @@ function make(o){
  function newrow(row,name){const r={...B.clone(row),owner:owner()};delete r.k;if(name){r.fixed=true;r.name=name}return r}
  async function save(row,{required=false,name=null}={}){
   if(!row||!row.doc){if(required)throw Error('保存する文書がありません。');return false}
-  const db=await o.open(),r=newrow(row,name);let result=false;
+  const db=await o.open(),r=newrow(row,name);let result=false,pruneNeeded=false;
   await B.write(db,['snaps','trash'],tx=>{
    const st=tx.objectStore('snaps'),q=st.index('doc').getAll(r.doc),t=tx.objectStore('trash').index('doc').getAll(r.doc);
    let count=0;function done(){if(++count!==2)return;
     const list=(q.result||[]).filter(visible).sort(sort),latest=list.find(x=>!x.fixed);
     if(!name&&latest&&B.canonical(fields(latest))===B.canonical(fields(r))){result=true;return}
     const add=st.add(r);add.onsuccess=()=>{result=true;
-      if(required||name||busy||!clockOK()||(t.result||[]).length||!o.active(r.doc))return;
-      const keep=retained([{...r,k:add.result},...list],Date.now());for(const x of list)if(!keep.has(x.k))st.delete(x.k)
+      if(required||name||busy||(t.result||[]).length||!o.active(r.doc))return;
+      const keep=retained([{...r,k:add.result},...list],Date.now());pruneNeeded=list.some(x=>!keep.has(x.k))
     }
    }q.onsuccess=done;t.onsuccess=done;
-  });return result
+  });if(pruneNeeded)await prune(r.doc,r.owner).catch(()=>{});return result
+ }
+ async function prune(doc,expectedOwner){
+  const allowed=()=>!(o.locked&&o.locked())&&!busy&&!B.runLocked.busy&&!(o.blocked&&o.blocked())&&o.active(doc)&&owner()===expectedOwner;
+  if(!allowed())return;
+  const now=await cleanupNow();if(now===null||!allowed())return;
+  const db=await o.open();if(!allowed())return;
+  await B.write(db,['snaps','trash'],tx=>{
+   const st=tx.objectStore('snaps'),q=st.index('doc').getAll(doc),t=tx.objectStore('trash').index('doc').getAll(doc);
+   let n=0;function done(){if(++n!==2||!allowed()||(t.result||[]).length)return;
+    const list=(q.result||[]).filter(visible).sort(sort),keep=retained(list,Math.min(now,Date.now()));
+    for(const x of list)if(!keep.has(x.k))st.delete(x.k)
+   }q.onsuccess=done;t.onsuccess=done;
+  })
  }
  async function stageDelete(row,body,cloud){
   const db=await o.open(),r=newrow(row),entry={key:'tr-'+B.random(),doc:row.doc,owner:owner(),deletedAt:Date.now(),cloud:!!cloud,body:B.clone(body)};
@@ -1183,12 +1206,12 @@ function make(o){
   return entry
  }
  function expired(t){return Math.max(t.deletedAt+30*DAY,t.protectUntil||0)}
- function eligible(t){return visible(t)&&!o.active(t.doc)&&!o.pending(t.doc)&&clockOK()&&Date.now()>=expired(t)&&(!t.cloud||o.synced())}
- async function erase(t,restored=false){
+ function eligible(t,now){return !(o.locked&&o.locked())&&Number.isFinite(now)&&now>0&&Number.isFinite(t.deletedAt)&&t.deletedAt>0&&visible(t)&&!o.active(t.doc)&&!o.pending(t.doc)&&Math.min(now,Date.now())>=expired(t)&&(!t.cloud||o.synced())}
+ async function erase(t,restored=false,verifiedNow=null){
   const db=await o.open();
   await B.write(db,['snaps','trash'],tx=>{
    const ts=tx.objectStore('trash'),st=tx.objectStore('snaps'),q=ts.index('doc').getAll(t.doc);
-   q.onsuccess=()=>{const all=q.result||[];if(!all.some(x=>x.key===t.key&&visible(x))){tx.abort();return;}
+   q.onsuccess=()=>{const all=q.result||[];if(!all.some(x=>x.key===t.key&&visible(x)&&(verifiedNow===null||eligible(x,verifiedNow)))){tx.abort();return;}
     ts.delete(t.key);if(!o.active(t.doc)&&(!o.pending(t.doc)||restored)&&!all.some(x=>x.key!==t.key)){
       const h=st.index('doc').getAll(t.doc);h.onsuccess=()=>{for(const x of h.result||[])if(visible(x))st.delete(x.k)}
     }
@@ -1212,13 +1235,17 @@ function make(o){
   });
   close();o.notice(cleanup?'復元しました。ゴミ箱のコピーは安全のため残っています。':'ゴミ箱から復元しました。');return id
  }
- async function purge(key,auto=false){
-  await lock(async()=>{const t=(await trash()).find(x=>x.key===key);if(!t)return;if(auto&&!eligible(t))return;if(o.pending(t.doc))throw Error('この文書は削除の同期待ちです。');await erase(t)});
+ async function purge(key,auto=false,verifiedNow=null){
+  await lock(async()=>{const t=(await trash()).find(x=>x.key===key);if(!t)return;if(auto&&!eligible(t,verifiedNow))return;if(o.pending(t.doc))throw Error('この文書は削除の同期待ちです。');await erase(t,false,auto?verifiedNow:null)});
   if(!auto){o.notice('ゴミ箱から完全削除しました。');await showTrash()}
  }
  async function cleanup(){
   if(busy||B.runLocked.busy||o.blocked&&o.blocked())return;
-  try{if(!clockOK()){writeClock(true);return}writeClock(false);for(const t of await trash())if(eligible(t))await purge(t.key,true)}catch(e){}
+  try{
+   const expectedOwner=owner(),candidates=(await trash()).filter(t=>eligible(t,Date.now()));if(!candidates.length)return;
+   const now=await cleanupNow();if(now===null||owner()!==expectedOwner)return;
+   for(const t of candidates){if(owner()!==expectedOwner)return;if(eligible(t,now))await purge(t.key,true,now)}
+  }catch(e){}
  }
  async function mutate(row,action,name){
   await lock(async()=>{const db=await o.open();await B.write(db,['snaps'],tx=>{const st=tx.objectStore('snaps'),q=st.get(row.k);q.onsuccess=()=>{let r=q.result;if(!r||r.doc!==row.doc||!visible(r)){tx.abort();return}if(action==='delete'){if(!r.fixed){tx.abort();return}st.delete(r.k);return}if(action==='pin'){r.fixed=true;r.name=name;r.owner=owner()}else{delete r.fixed;delete r.name}st.put(r)}})})
@@ -1247,7 +1274,6 @@ function make(o){
  }
  async function showTrash(unknown=false){
   const ts=await trash(),all=unknown?await rows():[],d=dialog('ゴミ箱');d.append(el('p','この端末に保存。保管期間は原則30日間。'));
-  if(!clockOK()){d.append(el('p','端末時刻に不確実な変化があるため、期限による自動整理を停止しています。'),button('端末の時刻を確認する',async()=>{if(confirm('端末時刻：'+new Date().toLocaleString()+'\n正しい時刻であることを確認しますか？')){clockStart=Date.now();mono=performance.now();writeClock(false);await showTrash()}}))}
   if(!ts.length)d.append(el('p','ゴミ箱は空です。'));
   for(const [index,t] of ts.entries()){const name=o.label(t.body)||'無題',rem=Math.max(0,Math.ceil((expired(t)-Date.now())/DAY)),group=el('section'),info=el('div'),heading=el('h3',name);
    group.className='trash-row';info.className='trash-info';heading.id='trash-title-'+index;heading.spellcheck=false;heading.setAttribute('contenteditable','false');group.setAttribute('aria-labelledby',heading.id);info.append(heading,el('p',new Date(t.deletedAt).toLocaleString('ja-JP')+'・残り'+rem+'日'+(o.active(t.doc)?'（現行の文書もあります）':'')+(o.pending(t.doc)?'（同期待ち）':'')));
@@ -1277,7 +1303,7 @@ function make(o){
   const keys=[],trashKeys=[];await B.write(p.db,['snaps','trash'],tx=>{const st=tx.objectStore('snaps'),ts=tx.objectStore('trash');for(const r of p.history){const q=st.add(r);q.onsuccess=()=>keys.push(q.result)}for(const t of p.trash){ts.add(t);trashKeys.push(t.key)}});
   return ()=>B.write(p.db,['snaps','trash'],tx=>{const st=tx.objectStore('snaps'),ts=tx.objectStore('trash');keys.forEach(k=>st.delete(k));trashKeys.forEach(k=>ts.delete(k))})
  }
- return {get busy(){return busy},owner,visible,rows,trash,hasData,lock,save,stageDelete,restore,purge,cleanup,showHistory,showTrash,undoToast,backup,incomingTrash,importPlan,stageImport,retained,clockOK,err}
+ return {get busy(){return busy},owner,visible,rows,trash,hasData,lock,save,stageDelete,restore,purge,cleanup,showHistory,showTrash,undoToast,backup,incomingTrash,importPlan,stageImport,retained,err}
 }
 function upgrade(db){if(!db.objectStoreNames.contains('snaps')){const s=db.createObjectStore('snaps',{keyPath:'k',autoIncrement:true});s.createIndex('doc','doc')}if(!db.objectStoreNames.contains('trash')){const t=db.createObjectStore('trash',{keyPath:'key'});t.createIndex('doc','doc')}}
 function unpack(v){if(!v||typeof v!=='object')return null;if('stringValue'in v)return v.stringValue;if('integerValue'in v)return Number(v.integerValue);if('doubleValue'in v)return v.doubleValue;if('booleanValue'in v)return v.booleanValue;if('nullValue'in v)return null;if(v.arrayValue)return (v.arrayValue.values||[]).map(unpack);if(v.mapValue)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,val])=>[k,unpack(val)]));return null}
@@ -1379,7 +1405,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.15';
+const VERSION='1.41.16';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -3206,7 +3232,7 @@ async function vaultVersion(h,legacy=false){
  const r={...current,...vaultNormalize(h,h.doc),updatedAt:now(),dirty:true};delete r._touch;
  await putDoc(r);setRec(r);openedId=null;showDoc(r.id);toast('以前の版に戻しました')
 }
-const V=HistoryV2.make({app:'Writer',owner:()=>ownerBinding.owner(),open:histOpen,active:id=>S.docs.some(d=>d.id===id&&!d.deleted),pending:id=>S.docs.some(d=>d.id===id&&d.deleted),synced:()=>mode==='online'&&!pushing,blocked:()=>pushing,onUnlock:()=>schedulePush(500),newId:uid,restore:vaultRestore,restoreVersion:vaultVersion,pinCurrent:async(id,name)=>{await vaultFlush();await V.save(histRow(S.docs.find(d=>d.id===id),'fixed'),{required:true,name})},preview:r=>{const t=document.createElement('template');t.innerHTML=r.html||'';return t.content.textContent},label:b=>b.title,notice:toast});
+const V=HistoryV2.make({app:'Writer',owner:()=>ownerBinding.owner(),locked:ownerLocked,open:histOpen,active:id=>S.docs.some(d=>d.id===id&&!d.deleted),pending:id=>S.docs.some(d=>d.id===id&&d.deleted),synced:()=>mode==='online'&&!pushing,blocked:()=>pushing,onUnlock:()=>schedulePush(500),newId:uid,restore:vaultRestore,restoreVersion:vaultVersion,pinCurrent:async(id,name)=>{await vaultFlush();await V.save(histRow(S.docs.find(d=>d.id===id),'fixed'),{required:true,name})},preview:r=>{const t=document.createElement('template');t.innerHTML=r.html||'';return t.content.textContent},label:b=>b.title,notice:toast});
 setInterval(()=>{if(!ownerLocked())V.cleanup()},60*60*1000);
 
 const backupCompare=x=>BAK.strip(backupDoc(x),['id','created','updatedAt']);
