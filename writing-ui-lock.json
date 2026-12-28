@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "component": "WritingUIV1",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "jsSha256": "91a77587d492e13a007969f48cc0aa5a3e3dca021bfeabb21b36ce547e8f9bbe",
-  "cssSha256": "e5121b47a05f9b7b645d8b3f47f9e8c48452bccb54b254cdfb375d9a63ae416b",
+  "cssSha256": "a1530239751bfad438d24b4dca5a0a54ec5b64f660a66eabc17f21adba0712cf",
   "repository": "tacoz9119-spec/writing-app-common",
-  "commit": "5dc241895c73db08bae873baec29feb3a0a795c4",
-  "jsPath": "modules/writing-ui-v1/1.0.3/writing-ui.js",
-  "cssPath": "modules/writing-ui-v1/1.0.3/writing-ui.css"
+  "commit": "26db757bc1d4ff46fe81e59f410ad6a379ec9e61",
+  "jsPath": "modules/writing-ui-v1/1.0.4/writing-ui.js",
+  "cssPath": "modules/writing-ui-v1/1.0.4/writing-ui.css"
 }

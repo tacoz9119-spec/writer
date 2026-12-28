@@ -60,6 +60,7 @@ function snapshot(ids,changes=ids,meta={}){
  return {docs:ids.map(d),metadata:meta,docChanges:()=>changes.map(id=>({doc:d(id)}))};
 }
 window.T={
+ confirmFixture:()=>delDlg(),
  ready:()=>idb&&S&&openedId&&authKnown,
  flush:()=>requireSaved(),
  start:fixtureStart,ownerState:()=>({kind:ownerBinding.kind,reason:ownerBinding.reason,uid:ownerBinding.owner(),locked:ownerLocked(),authKnown}),
@@ -180,7 +181,26 @@ with sync_playwright() as p:
     assert 'gamma' in row()['html']
     checking=ev("T.owner('checking')");assert checking=={'locked':True,'notice':True,'message':'読み込み中…','login':False},checking
     wrong=ev("T.owner('wrong')");assert wrong['locked'] and wrong['login'],wrong
+    assert page.locator('#syncOwnerLogin').is_visible()
+    assert page.locator('#syncOwnerLogin').evaluate("e=>getComputedStyle(e).borderTopWidth")=='0px'
     signed=ev("T.owner('same')");assert not signed['locked'] and not signed['notice'],signed
+    # Reuse the signed-in fixture to inspect the common confirmation; never delete data.
+    ev('T.confirmFixture()')
+    confirm_ui=page.locator('.wu-delete-confirm')
+    assert confirm_ui.is_visible()
+    saved_viewport=page.viewport_size
+    for width in [1024,375]:
+        page.set_viewport_size({'width':width,'height':768})
+        bounds=confirm_ui.bounding_box()
+        assert abs(bounds['width']-min(360,width-32))<=1,(width,bounds)
+        assert confirm_ui.evaluate("e=>getComputedStyle(e).padding")=='20px'
+        close=confirm_ui.get_by_role('button',name='閉じる',exact=True)
+        assert close.is_visible() and close.evaluate("e=>getComputedStyle(e).borderTopWidth")=='0px'
+        assert confirm_ui.get_by_role('button',name='削除する',exact=True).evaluate("e=>getComputedStyle(e).borderTopWidth")=='0px'
+    close.click()
+    assert not confirm_ui.is_visible()
+    page.set_viewport_size(saved_viewport)
+    print('PASS: common delete confirmation and owner gate presentation',flush=True)
     assert not errors,errors
     print('PASS: actual app conditional commit, durable pending/restart, conflict copy, missing parts and auth display')
     c.close()
@@ -241,7 +261,7 @@ with sync_playwright() as p:
             btn=page.get_by_role('button',name=title,exact=True)
             btn.click()
             root=page.locator('#menus .toolbar-menu:not(.sub)')
-            names=['ほかのカテゴリへ移す'] if title=='原稿' else ['文字の大きさ','書体']
+            names=['カテゴリを移す'] if title=='原稿' else ['文字の大きさ','書体']
             assert_toolbar_width(root,vw,vh)
             anchor=btn.bounding_box(); bounds=root.bounding_box()
             assert abs(bounds['y']-(anchor['y']+anchor['height']+4))<=1,(title,vw,vh,anchor,bounds)

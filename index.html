@@ -689,6 +689,44 @@ function createWritingSettingsMenu(o){
 :root .sheet .clist .crow+.crow,:root .sheet .alist .arow+.arow,
 :root .sheet .clist:has(.crow) .newcat.addrow,
 :root .sheet.wu-history-menu .vlist>.vrow:not(:first-child){border-top:1px solid var(--wu-hair)}
+/* Common confirmations and exceptional owner-protection screens. Presentation only. */
+:root :is(.ov,.overlay,.scrim,#scrim):has(>.wu-delete-confirm){padding-inline:16px}
+:root :is(#delPanel .panel,.modal,.dlg).wu-delete-confirm{
+  box-sizing:border-box;width:min(360px,calc(100vw - 32px));max-width:100%;padding:20px;
+  gap:12px;border:0;border-radius:var(--wu-radius);background:var(--wu-surface);color:var(--wu-text);
+  font:400 14px/1.5 var(--wu-font);box-shadow:0 18px 48px rgba(0,0,0,.16)
+}
+:root .wu-delete-confirm :is(.phead,.top){display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;padding:0;border:0}
+:root .wu-delete-confirm h2{font:700 18px/1.4 var(--wu-font);margin:0;padding:0;border:0}
+:root .wu-delete-confirm :is(.phead,.top) button{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--wu-icon-hit);
+  width:var(--wu-icon-hit);height:var(--wu-icon-hit);min-width:var(--wu-icon-hit);min-height:var(--wu-icon-hit);
+  margin:0;padding:0;border:0;border-radius:4px;background:transparent;color:var(--wu-muted)
+}
+:root .wu-delete-confirm :is(.phead,.top) button svg{width:16px;height:16px}
+:root .wu-delete-confirm .pgroup{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0}
+:root :is(#delPanel .panel,.modal,.dlg).wu-delete-confirm .delq,:root .wu-delete-confirm>p{margin:0;padding:0;border:0;font:400 14px/1.6 var(--wu-font);overflow-wrap:anywhere}
+:root .wu-delete-confirm :is(.cbtns,.dact,.modal-actions){display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin:0;padding:0;border:0}
+:root .wu-delete-confirm :is(.cbtns,.dact,.modal-actions) button,:root .wu-owner-gate button:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;min-height:var(--wu-row);height:auto;
+  padding:4px 8px;border:0;border-radius:4px;background:transparent;color:var(--wu-text);
+  font:400 14px/1.4 var(--wu-font);box-shadow:none;white-space:normal;text-align:start
+}
+:root .wu-delete-confirm :is(.cbtns,.dact,.modal-actions) button:is(.go,.pri,.danger){color:var(--wu-danger)!important;font-weight:400}
+:root :is(.wu-delete-confirm,.wu-owner-gate) button:hover:not(:disabled){background:var(--wu-hover)!important}
+:root :is(.wu-delete-confirm,.wu-owner-gate) button:focus:not(:focus-visible){outline:none}
+:root :is(.wu-delete-confirm,.wu-owner-gate) button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+:root .wu-owner-gate{
+  box-sizing:border-box;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));
+  background:var(--wu-surface);color:var(--wu-text);font:400 14px/1.6 var(--wu-font);overflow:auto
+}
+:root .wu-owner-gate p{max-width:68ch;margin:0 0 12px;overflow-wrap:anywhere}
+:root .wu-owner-gate button:not([hidden]){max-width:100%;margin:0 8px 4px 0}
+:root .wu-owner-gate button#syncOwnerFreshGo{color:var(--wu-danger)}
+:root .wu-owner-gate #syncOwnerFreshConfirm:not([hidden]){margin:12px 0 0;padding:0;border:0}
+:root .wu-owner-gate #syncOwnerFreshStatus:empty{display:none}
+/* Never override visibility controlled by the protection flow. */
+:root .wu-owner-gate[hidden],:root .wu-owner-gate [hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -780,7 +818,7 @@ function createWritingSettingsMenu(o){
 <input type="file" id="fileImg" accept="image/*" hidden>
 <input type="file" id="fileBk" accept=".json,application/json" hidden>
 <div id="menus"></div>
-<div id="syncOwnerLock" hidden style="position:fixed;inset:0;z-index:5000;padding:32px;background:Canvas;color:CanvasText"><p id="syncOwnerMessage" role="status">読み込み中…</p><button type="button" id="syncOwnerLogin" hidden>ログイン・設定</button> <button type="button" id="syncOwnerRepair" hidden>所有者情報を確認</button> <button type="button" id="syncOwnerFresh" hidden>クラウドのデータで再開</button><div id="syncOwnerFreshConfirm" hidden><p>現在の端末データは別の保存領域に保持します。クラウドの原稿を読み直します。端末の履歴・ゴミ箱・画像ファイルは引き継がれません。</p><button type="button" id="syncOwnerFreshGo">再開する</button> <button type="button" id="syncOwnerFreshCancel">キャンセル</button><p id="syncOwnerFreshStatus" role="status"></p></div></div><style>body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style),body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style) *{visibility:hidden!important;pointer-events:none!important}#syncOwnerLock[hidden],#syncOwnerLogin[hidden],#syncOwnerRepair[hidden],#syncOwnerFresh[hidden],#syncOwnerFreshConfirm[hidden]{display:none!important}body.sync-owner-locked #scrim{z-index:5001}</style>
+<div id="syncOwnerLock" class="wu-owner-gate" hidden style="position:fixed;inset:0;z-index:5000"><p id="syncOwnerMessage" role="status">読み込み中…</p><button type="button" id="syncOwnerLogin" hidden>ログイン・設定</button> <button type="button" id="syncOwnerRepair" hidden>所有者情報を確認</button> <button type="button" id="syncOwnerFresh" hidden>クラウドのデータで再開</button><div id="syncOwnerFreshConfirm" hidden><p>現在の端末データは別の保存領域に保持します。クラウドの原稿を読み直します。端末の履歴・ゴミ箱・画像ファイルは引き継がれません。</p><button type="button" id="syncOwnerFreshGo">再開する</button> <button type="button" id="syncOwnerFreshCancel">キャンセル</button><p id="syncOwnerFreshStatus" role="status"></p></div></div><style>body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style),body.sync-owner-locked > :not(#syncOwnerLock):not(#scrim):not(script):not(style) *{visibility:hidden!important;pointer-events:none!important}#syncOwnerLock[hidden],#syncOwnerLogin[hidden],#syncOwnerRepair[hidden],#syncOwnerFresh[hidden],#syncOwnerFreshConfirm[hidden]{display:none!important}body.sync-owner-locked #scrim{z-index:5001}</style>
 <div id="scrim" hidden></div>
 <div id="rescueNotice" hidden><span role="alert">端末に保存できません。アプリを閉じる前に退避してください。</span><button id="rescueNow" type="button">緊急退避</button></div>
 <div id="toast" hidden role="status"></div>
@@ -1342,7 +1380,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.21';
+const VERSION='1.41.22';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2658,8 +2696,9 @@ async function dupDoc(){
 function delDlg(id){
   const d=id?S.docs.find(x=>x.id===id):doc();if(!d)return;
   const name=(d.id===S.cur?titleEd.textContent:d.title||'').trim()||'無題';
-  dialog({title:'この原稿を削除',cancel:false,body:'<p class="delq">「'+esc(name)+'」を削除しますか？</p>'+
+  dialog({title:'この原稿を削除',cls:'wu-delete-confirm',cancel:false,body:'<p class="delq">「'+esc(name)+'」を削除しますか？</p>'+
     '<div class="dact"><button type="button" id="dlNo">キャンセル</button><button type="button" class="pri" id="dlYes">削除する</button></div>'});
+  $('#scrim .wu-delete-confirm .x').innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>';
   $('#dlNo').onclick=()=>{$('#scrim').hidden=true;$('#scrim').innerHTML=''};
   $('#dlYes').onclick=()=>{$('#scrim').hidden=true;$('#scrim').innerHTML='';delDoc(d.id)};
 }
@@ -3299,7 +3338,7 @@ document.addEventListener('keydown',e=>{
 $('#bDoc').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   {t:'新しい原稿',on:newDoc},
   {t:'原稿を複製',on:dupDoc},
-  {t:'ほかのカテゴリへ移す',dis:S.cats.length<2,sub:S.cats.filter(c=>c.id!==doc()?.cat).map(c=>({t:c.name,on:()=>moveDoc(c.id)}))},
+  {t:'カテゴリを移す',dis:S.cats.length<2,sub:S.cats.filter(c=>c.id!==doc()?.cat).map(c=>({t:c.name,on:()=>moveDoc(c.id)}))},
   {sep:1},
   {t:'Googleドキュメント用にコピー',on:exportGoogle},
   {t:'note用にコピー',on:exportNote},
@@ -3610,7 +3649,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ等を同期。画像・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"],["画像データ","画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"]];
+  const rows=[["原稿一覧","原稿をドラッグして並べ替え（タッチでは長押し）。並び順は端末間で同期"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ・表記ルール・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
   const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
   dl.el.querySelector('.x').onclick=()=>{dl.close();settingsMenu.back('help')};
 }
