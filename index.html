@@ -348,9 +348,13 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .bform.panel-entry textarea{min-height:0;resize:none;overflow:hidden}
 .bform.panel-entry :is(input,textarea)::placeholder{color:var(--wu-muted);opacity:.6}
 .bform.panel-entry .hint{margin:0;font:400 12px/1.5 var(--wu-font);color:var(--wu-muted);white-space:normal;overflow-wrap:anywhere;word-break:normal}
-:is(#memoList,#bsMemos) .bform.panel-entry :is(.cops,.bops){display:flex;gap:16px;margin:0}
-:is(#memoList,#bsMemos) .bform.panel-entry :is(.cops,.bops) button{font:400 12px/1.5 var(--wu-font);color:var(--ink);padding:0;background:transparent;border:0;text-decoration:underline;text-underline-offset:3px}
-:is(#memoList,#bsMemos) .bform.panel-entry :is(.cops,.bops) button:disabled{opacity:.35;cursor:default}
+:is(#memoList,#bsMemos,#psetList,#bsRules,#bsNot) .bform.panel-entry :is(.cops,.bops){display:flex;gap:16px;margin:0}
+:is(#memoList,#bsMemos,#psetList,#bsRules,#bsNot) .bform.panel-entry :is(.cops,.bops) button{font:400 12px/1.5 var(--wu-font);color:var(--ink);padding:0;background:transparent;border:0;text-decoration:underline;text-underline-offset:3px}
+:is(#memoList,#bsMemos,#psetList,#bsRules,#bsNot) .bform.panel-entry :is(.cops,.bops) button:disabled{opacity:.35;cursor:default}
+/* 2つの表記欄は水平線ではなく余白で区別する。 */
+.bform.panel-entry.panel-entry-notation input+input{margin-top:4px}
+#pLint .bsec>.panel-entry{margin-bottom:0}
+#pLint .bsec>.panel-entry:has(+.blist){margin-bottom:6px}
 @media (max-width:719px){.bform.panel-entry :is(input,textarea){font-size:16px}}
 </style>
 <style id="common-management-style">
@@ -1402,7 +1406,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.24';
+const VERSION='1.41.25';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2961,17 +2965,17 @@ function notHTML(it){
   return '<div class="bit fl nt" data-id="'+it.id+'" data-s="n"><div class="c"><span class="ng">'+esc(it.ng)+'</span>'+(it.ok?'<span class="arw">→</span>'+esc(it.ok):'<span class="arw">は使わない</span>')+'</div></div>'
 }
 function notForm(it){
-  return '<div class="bform"'+(it?' style="flex:1"':'')+'><input type="text" id="nNg" placeholder="使わない語（例：の際）" value="'+esc(it?it.ng:'')+'" aria-label="使わない語">'+
-    '<input type="text" id="nOk" placeholder="使う語（例：のとき。なくてもよい）" value="'+esc(it?it.ok:'')+'" aria-label="使う語"><div class="hint">Enterで'+(it?'決定':'追加')+'・Escでやめる</div></div>'
+  return '<div class="bform panel-entry panel-entry-notation"'+(it?' style="flex:1"':'')+'><input type="text" id="nNg" placeholder="使わない語" value="'+esc(it?it.ng:'')+'" aria-label="使わない語">'+
+    '<input type="text" id="nOk" placeholder="使う語（任意）" value="'+esc(it?it.ok:'')+'" aria-label="使う語"><div class="hint">Enterで'+(it?'決定':'追加')+'・Escでやめる</div></div>'
 }
 /* 直している項目：{s:'r'|'n'|'m', id} */
 let bEdit=null;
 function editHTML(it,scope){
   const list=boardList(scope),i=list.indexOf(it);
   const f=scope==='n'
-    ?'<input type="text" id="eNg" placeholder="使わない語" value="'+esc(it.ng)+'" aria-label="使わない語"><input type="text" id="eOk" placeholder="使う語（なくてもよい）" value="'+esc(it.ok||'')+'" aria-label="使う語">'
-    :'<textarea id="eT" rows="1" aria-label="'+(scope==='m'?'メモを直す':'内容')+'"'+(scope==='m'?' spellcheck="false"':'')+'>'+esc(it.t)+'</textarea>';
-  return '<div class="bform bedit'+(scope==='m'?' panel-entry':'')+'" data-id="'+it.id+'" data-s="'+scope+'">'+f+'<div class="hint">Enterで決定'+(scope==='m'?'・Shift＋Enterで改行':'')+'・Escでやめる</div>'+
+    ?'<input type="text" id="eNg" placeholder="使わない語" value="'+esc(it.ng)+'" aria-label="使わない語"><input type="text" id="eOk" placeholder="使う語（任意）" value="'+esc(it.ok||'')+'" aria-label="使う語">'
+    :'<textarea id="eT" rows="1" aria-label="'+(scope==='m'?'メモを直す':'基本ルールを直す')+'" spellcheck="false">'+esc(it.t)+'</textarea>';
+  return '<div class="bform bedit panel-entry'+(scope==='n'?' panel-entry-notation':'')+'" data-id="'+it.id+'" data-s="'+scope+'">'+f+'<div class="hint">Enterで決定'+(scope!=='n'?'・Shift＋Enterで改行':'')+'・Escでやめる</div>'+
     '<div class="bops"><button type="button" data-op="up"'+(i<=0?' disabled':'')+'>上へ</button><button type="button" data-op="down"'+(i>=list.length-1?' disabled':'')+'>下へ</button><button type="button" data-op="del">削除</button></div></div>';
 }
 function itemHTML(it,scope){return bEdit&&bEdit.s===scope&&bEdit.id===it.id?editHTML(it,scope):scope==='n'?notHTML(it):bitHTML(it,scope)}
@@ -2980,8 +2984,8 @@ function folded(sc){return !!(S.prefs.fold&&S.prefs.fold[sc])}
 /* 見出し：基本ルールと表記ルールは畳める */
 function bhead(sc,title,n){
   const h=sc==='m'?'<b>'+title+'<small>'+(n?n+'件':'')+'</small></b>'
-    :'<button class="fold" type="button" data-fold="'+sc+'" aria-expanded="'+!folded(sc)+'">'+CHEV+'<b>'+title+'<small>'+n+'件</small></b></button>';
-  return '<div class="hrow'+(sc==='m'?' panel-entry-head':'')+'">'+h+'<button class="add" type="button" data-add="'+sc+'">＋追加</button></div>';
+    :'<button class="fold" type="button" data-fold="'+sc+'" aria-expanded="'+!folded(sc)+'">'+CHEV+'<b>'+title+'<small>'+(n?n+'件':'')+'</small></b></button>';
+  return '<div class="hrow panel-entry-head">'+h+'<button class="add" type="button" data-add="'+sc+'">＋追加</button></div>';
 }
 function bsec(scope){
   const c=cat(),d=doc();
@@ -2994,7 +2998,7 @@ function bsec(scope){
   const title=scope==='r'?'基本ルール':'この原稿のメモ';
   const sc=scope==='m';
   return bhead(scope,title,items.length)+(sc?'<div class="mscroll">':'')+
-    (bAdding===scope?'<div class="bform'+(sc?' panel-entry':'')+'"><textarea rows="2" id="bIn" placeholder="'+(sc?'メモ':'メモやURL')+'"'+(sc?' aria-label="メモを追加" spellcheck="false"':'')+'></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>':'')+
+    (bAdding===scope?'<div class="bform panel-entry"><textarea rows="2" id="bIn" placeholder="'+(sc?'メモ':'基本ルール')+'" aria-label="'+(sc?'メモを追加':'基本ルールを追加')+'" spellcheck="false"></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>':'')+
     (scope==='r'?(items.length&&!folded('r')?'<div class="blist">'+items.map(it=>itemHTML(it,scope)).join('')+'</div>':''):items.map(it=>itemHTML(it,scope)).join(''))+(sc?'</div>':'');
 }
 function bindNotForm(box,it){
@@ -3012,7 +3016,7 @@ function renderBoard(){
   $('#bsRules').innerHTML=bsec('r');$('#bsNot').innerHTML=bsec('n');$('#bsMemos').innerHTML=bsec('m');
   const ms2=document.querySelector('#bsMemos .mscroll');if(ms2)ms2.scrollTop=bAdding==='m'?0:top;
   if(bAdding==='n')bindNotForm($('#bsNot'),null);
-  const i=$('#bIn');if(i){if(bAdding==='m'){fitTA(i);i.addEventListener('input',()=>fitTA(i))}i.focus();i.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;
+  const i=$('#bIn');if(i){fitTA(i);i.addEventListener('input',()=>fitTA(i));i.focus();i.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();const v=i.value.trim();if(v){boardList(bAdding).unshift({id:uid(),t:v});touchBoard(bAdding);save()}bAdding=null;renderBoard()}
     if(e.key==='Escape'){e.preventDefault();bAdding=null;renderBoard()}})}
   bindEdit();
