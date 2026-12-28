@@ -4,8 +4,6 @@ on:
     branches: [main]
     paths:
       - index.html
-      - image-transfer-v1.js
-      - image-transfer-v1.test.cjs
       - backup-v1.js
       - backup-v1.test.cjs
       - atomic-sync.test.cjs
@@ -17,8 +15,6 @@ on:
     branches: [main]
     paths:
       - index.html
-      - image-transfer-v1.js
-      - image-transfer-v1.test.cjs
       - backup-v1.js
       - backup-v1.test.cjs
       - atomic-sync.test.cjs
@@ -40,6 +36,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify pinned standalone and embedded-only components
-        run: node common-code-check.cjs . ImageTransferV1 AtomicSyncV1 HistoryV2
+        run: node common-code-check.cjs . AtomicSyncV1 HistoryV2
       - name: Test actual app backup and synchronization code
-        run: node --test image-transfer-v1.test.cjs backup-v1.test.cjs atomic-sync.test.cjs
+        run: node --test backup-v1.test.cjs atomic-sync.test.cjs

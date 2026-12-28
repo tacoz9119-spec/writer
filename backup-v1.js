@@ -1,6 +1,4 @@
-/* 共通バックアップ v1 — original, dependency-free stored ZIP (no compression).
-   Supports only the ZIP subset emitted here: UTF-8 names, stored data, no extras,
-   no encryption, no multi-disk or ZIP64. Do not extract into a filesystem. */
+/* 共通バックアップ — JSON only; no image file payloads. */
 (function(g){
 'use strict';
 const MAX=128*1024*1024, MAX_ENTRIES=5000, MAX_RECORDS=20000, te=new TextEncoder(), td=new TextDecoder('utf-8',{fatal:true});
@@ -53,80 +51,39 @@ async function plan(app,type,incoming,existing,comparable,rename){
   }
   return {add,skip,copies,mapping}
 }
-const crcTable=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c});
-function crc(a){let c=0xffffffff;for(const v of a)c=crcTable[(c^v)&255]^(c>>>8);return(c^0xffffffff)>>>0}
-const bytes=x=>x instanceof Uint8Array?x:te.encode(x);
-const pathOK=p=>/^(manifest\.json|data\.json|history\.json|assets\/[A-Za-z0-9_-]{1,128}\.bin)$/.test(p);
-function zip(files){
-  if(files.size>MAX_ENTRIES)fail('ファイル数が上限を超えています。');
-  let parts=[],cent=[],off=0,cs=0;
-  for(const [name,content] of files){
-    if(!pathOK(name))fail('バックアップのファイル名が不正です。');
-    const n=bytes(name),a=bytes(content),c=crc(a),h=new Uint8Array(30+n.length),d=new DataView(h.buffer),z=new Uint8Array(46+n.length),v=new DataView(z.buffer);
-    d.setUint32(0,0x04034b50,true);d.setUint16(4,20,true);d.setUint16(6,0x800,true);d.setUint16(12,33,true);d.setUint32(14,c,true);d.setUint32(18,a.length,true);d.setUint32(22,a.length,true);d.setUint16(26,n.length,true);h.set(n,30);
-    v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint16(8,0x800,true);v.setUint16(14,33,true);v.setUint32(16,c,true);v.setUint32(20,a.length,true);v.setUint32(24,a.length,true);v.setUint16(28,n.length,true);v.setUint32(42,off,true);z.set(n,46);
-    parts.push(h,a);cent.push(z);off+=h.length+a.length;cs+=z.length;if(off+cs+22>MAX)fail('バックアップが128 MiBを超えています。')
-  }
-  const end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,files.size,true);v.setUint16(10,files.size,true);v.setUint32(12,cs,true);v.setUint32(16,off,true);
-  return new Blob([...parts,...cent,end],{type:'application/zip'})
-}
-function unzip(a){
-  if(a.length<22||a.length>MAX)fail('ZIPのサイズが不正です。');
-  const d=new DataView(a.buffer,a.byteOffset,a.byteLength),u16=p=>d.getUint16(p,true),u32=p=>d.getUint32(p,true);
-  let e=a.length-22;if(u32(e)!==0x06054b50||u16(e+4)||u16(e+6)||u16(e+20)||u16(e+8)!==u16(e+10))fail('未対応または破損したZIPです。');
-  const n=u16(e+10),start=u32(e+16);if(!n||n>MAX_ENTRIES||start+u32(e+12)!==e)fail('ZIPの管理情報が不正です。');
-  let p=start,prev=0,m=new Map();
-  for(let i=0;i<n;i++){
-    if(p+46>e||u32(p)!==0x02014b50||u16(p+8)!==0x800||u16(p+10)||u16(p+30)||u16(p+32)||u16(p+34))fail('未対応または破損したZIPです。');
-    const nl=u16(p+28),len=u32(p+20),o=u32(p+42),c=u32(p+16);
-    if(p+46+nl>e||o!==prev||o+30+nl+len>start||len!==u32(p+24))fail('ZIPの範囲が不正です。');
-    const name=td.decode(a.subarray(p+46,p+46+nl));
-    if(!pathOK(name)||m.has(name)||u32(o)!==0x04034b50||u16(o+6)!==0x800||u16(o+8)||u16(o+26)!==nl||u16(o+28)||u32(o+14)!==c||u32(o+18)!==len||u32(o+22)!==len||name!==td.decode(a.subarray(o+30,o+30+nl)))fail('ZIPのファイル情報が不正です。');
-    const body=a.subarray(o+30+nl,o+30+nl+len);if(crc(body)!==c)fail('ZIPの照合に失敗しました。');
-    prev=o+30+nl+len;m.set(name,body);p+=46+nl;
-  }
-  if(prev!==start||p!==e)fail('ZIPに余分なデータがあります。');return m
-}
-const imgTypes=new Set(['image/jpeg','image/png','image/webp','image/gif','image/avif','image/bmp','image/heic','image/heif','image/tiff','image/x-tiff','image/jpg','image/x-icon']);
+// JSON only. No binary assets are exported or accepted.
 async function pack(app,appVersion,data,history,assets={},missing=[],scope={}){
-  const files=new Map([['data.json',bytes(JSON.stringify(data))],['history.json',bytes(JSON.stringify(history))]]);
-  let total=[...files.values()].reduce((n,b)=>n+b.length,0);const assetMeta={};for(const [key,b] of Object.entries(assets)){id(key);if(!(b instanceof Blob)||!imgTypes.has(b.type)){missing.push('画像 '+key+'（未対応形式）');continue}total+=b.size;if(total>MAX)fail('バックアップが128 MiBを超えています。');const p='assets/'+key+'.bin';files.set(p,new Uint8Array(await b.arrayBuffer()));assetMeta[key]={path:p,type:b.type}}
-  const entries={};for(const [p,b] of files)entries[p]={bytes:b.length,sha256:await hash(b)};
-  const m={app,formatVersion:1,appVersion,exportedAt:new Date().toISOString(),scope,counts:{documents:(data.docs||data.memos||data.works||[]).length,history:history.length,images:Object.keys(assetMeta).length},complete:missing.length===0,missing,assets:assetMeta,files:entries};
-  files.set('manifest.json',bytes(JSON.stringify(m,null,2)));return {blob:zip(files),manifest:m}
+  if(Object.keys(assets).length)fail('画像ファイルはバックアップ対象外です。');
+  if(!obj(data)||data.app!==app)fail('バックアップのデータが不正です。');
+  arr(history,'履歴');arr(missing,'不足情報');
+  const payload={formatVersion:2,app,appVersion,data,history,missing,scope};
+  const raw=JSON.stringify({...payload,sha256:await hash(canonical(payload))});
+  if(te.encode(raw).length>MAX)fail('バックアップが128 MiBを超えています。');
+  return {blob:new Blob([raw],{type:'application/json'}),manifest:{complete:missing.length===0,missing,counts:{documents:(data.docs||data.memos||data.works||[]).length,history:history.length,images:0}}};
 }
 async function read(input,app,aliases,current){
-  let data,history=[],assets=new Map(),warnings=[],legacy=true;
-  if(typeof input==='string'){if(bytes(input).length>MAX)fail('ファイルサイズが上限を超えています。');data=parse(input)}
-  else {
-    if(!input||input.size>MAX)fail('ファイルサイズが上限を超えています。');
-    const a=new Uint8Array(await input.arrayBuffer());
-    if(a[0]===80&&a[1]===75){
-      const f=unzip(a);if(!f.has('manifest.json')||!f.has('data.json')||!f.has('history.json'))fail('必要なファイルがありません。');
-      const m=parse(td.decode(f.get('manifest.json')));if(!obj(m)||m.app!==app||m.formatVersion!==1||!obj(m.files)||!obj(m.assets))fail('他のアプリ、または未対応形式のバックアップです。');
-      version(m.appVersion,current);const keys=Object.keys(m.files);if(keys.length!==f.size-1||keys.includes('manifest.json'))fail('ZIPのファイル一覧が一致しません。');
-      for(const p of keys){const b=f.get(p),meta=m.files[p];if(!b||!obj(meta)||meta.bytes!==b.length||meta.sha256!==await hash(b))fail('バックアップの照合に失敗しました。')}
-      data=parse(td.decode(f.get('data.json')));history=arr(parse(td.decode(f.get('history.json'))),'履歴');if(!obj(m.counts)||m.counts.documents!==(data.docs||data.memos||data.works||[]).length||m.counts.history!==history.length||m.counts.images!==Object.keys(m.assets).length)fail('バックアップの件数が一致しません。');
-      const paths=new Set(['data.json','history.json']);
-      for(const [key,x] of Object.entries(m.assets)){id(key);if(!obj(x)||x.path!=='assets/'+key+'.bin'||!f.has(x.path)||!imgTypes.has(x.type))fail('画像の管理情報が不正です。');paths.add(x.path);assets.set(key,new Blob([f.get(x.path)],{type:x.type}))}
-      if(paths.size!==keys.length)fail('不明な添付ファイルがあります。');
-      warnings=arr(m.missing||[],'不足情報').map(x=>str(x,'不足情報'));if(!m.complete&&!warnings.length)warnings.push('取得範囲に不足があります。');legacy=false
-    }else data=parse(td.decode(a))
-  }
+  let raw;
+  if(typeof input==='string'){if(te.encode(input).length>MAX)fail('ファイルサイズが上限を超えています。');raw=input}
+  else{if(!input||input.size>MAX)fail('ファイルサイズが上限を超えています。');raw=td.decode(new Uint8Array(await input.arrayBuffer()))}
+  let data=parse(raw),history=[],warnings=[],legacy=true;
   if(!obj(data))fail('バックアップのデータが不正です。');
-  if(legacy&&app==='Writer'&&obj(data.state)){
-    if(data.app&&data.app!=='Writer')fail('他のアプリのバックアップです。');data=data.state
+  if(Object.hasOwn(data,'formatVersion')){
+    const m=data;if(m.formatVersion!==2||m.app!==app||!obj(m.data)||m.data.app!==app||!obj(m.scope))fail('他のアプリ、または未対応形式のバックアップです。');
+    version(m.appVersion,current);
+    const {sha256,...payload}=m;if(typeof sha256!=='string'||sha256!==await hash(canonical(payload)))fail('バックアップの照合に失敗しました。');
+    if(Object.keys(payload).some(k=>!['formatVersion','app','appVersion','data','history','missing','scope'].includes(k)))fail('バックアップの管理情報が不正です。');
+    history=arr(m.history,'履歴');warnings=arr(m.missing,'不足情報').map(x=>str(x,'不足情報'));data=m.data;legacy=false;
   }
-  // Older Writer artifact files had no app field. Require actual Writer structure.
-  if(legacy&&app==='Writer'&&!data.app&&Array.isArray(data.docs)&&data.docs.length&&data.docs.every(x=>obj(x)&&typeof x.html==='string'&&('id' in x||'title' in x)))data={...data,app:'Writer'};
+  // Plain JSON is also used by the current emergency save command.
   if(!(data.app===app||aliases.includes(data.app)))fail('このアプリのバックアップではありません。');
-  version(data.version,current);if(legacy)warnings.push('旧JSON形式：画像実体・端末履歴・一部の設定は含まれていません。');
-  return {data,history,assets,warnings,legacy}
+  version(data.version,current);
+  if(legacy)warnings.push('履歴を含まないJSONデータです。');
+  return {data,history,assets:new Map(),warnings,legacy};
 }
-function filename(app){const d=new Date(),pad=n=>String(n).padStart(2,'0');return app+'-backup-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'.zip'}
+function filename(app){const d=new Date(),pad=n=>String(n).padStart(2,'0');return app+'-backup-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'.json'}
 function download(name,blob){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function preview(p,warnings,extra=[]){return ['新規追加：'+(p.add.length-p.copies.length)+'件','内容の異なる複製：'+p.copies.length+'件','重複のため省略：'+p.skip.length+'件',...extra,...(warnings.length?['不足・注意：'+warnings.length+'項目',...warnings.slice(0,8),...(warnings.length>8?['ほか'+(warnings.length-8)+'項目']:[])]:[]),'現在のデータは削除・上書きしません。','読み込みますか？'].join('\n')}
-function exportNotice(m){return ['この端末で取得できたデータをZIPに保存します。未公開原稿・画像を含むため、安全な場所に保管してください。',...(m.missing.length?['不足があります：'+m.missing.length+'項目',...m.missing.slice(0,8)]:[])].join('\n')}
+function exportNotice(m){return ['この端末で取得できたデータをJSONに保存します。安全な場所に保管してください。',...(m.missing.length?['不足があります：'+m.missing.length+'項目',...m.missing.slice(0,8)]:[])].join('\n')}
 async function stateCAS(db,store,key,expected,next){
   if(!db)fail('端末保存領域を開けません。');
   return write(db,[store],t=>{const st=t.objectStore(store),r=st.get(key);r.onsuccess=()=>{if(r.result!==expected){t.abort();return}st.put(next,key)}});
@@ -138,26 +95,20 @@ function write(db,stores,fn){return new Promise((res,rej)=>{if(!db)return rej(ne
 async function historyPlan(open,incoming,mapping,validate,warnings,orphanApp){
   if(!incoming.length)return {db:null,add:[]};const db=await open(),all=await idbAll(db,'snaps'),seen=new Set(all.map(x=>canonical(strip(x,['k','dev'])))),add=[];let orphans=0;
   for(let raw of incoming){if(!obj(raw))fail('履歴が不正です。');id(raw.doc);if(!Number.isFinite(raw.at)||raw.at<0)fail('履歴日時が不正です。');let x=strip(raw,['k','dev']);let target=mapping.get(x.doc);if(!target&&orphanApp)target=await alias(orphanApp,'deleted-history',x.doc,'deleted');if(!target){orphans++;continue}x=validate(x,target);x.doc=target;const key=canonical(strip(x,['k','dev']));if(!seen.has(key)){seen.add(key);add.push(x)}}
-  if(orphans)warnings.push('現在の文書に対応しない履歴 '+orphans+'件はZIP内に保持されますが、この追加読み込みでは取り込みません。');
+  if(orphans)warnings.push('現在の文書に対応しない履歴 '+orphans+'件はJSON内に保持されますが、この追加読み込みでは取り込みません。');
   return {db,add}
 }
 // Separate history DB: stage additions before document commit, rollback only our keys
 // on reported failure. If interrupted by power loss, only unreferenced history can remain.
 async function stageHistory(h){if(!h.add.length)return async()=>{};const keys=[];await write(h.db,['snaps'],t=>{const st=t.objectStore('snaps');for(const x of h.add){const r=st.add(x);r.onsuccess=()=>keys.push(r.result)}});return ()=>write(h.db,['snaps'],t=>keys.forEach(k=>t.objectStore('snaps').delete(k)))}
 async function assetPlan(app,ids,input,get,warnings){
-  const map=new Map(),add=new Map();let missing=0;
-  for(const key of [...new Set(ids)]){id(key);const b=input.get(key);let current=await get(key);
-    if(!b){missing++;let nid=await alias(app,'missing-image',key,'missing');while(await get(nid))nid='b'+random();map.set(key,nid);continue}
-    const h=await hash(new Uint8Array(await b.arrayBuffer()));
-    const equal=async x=>x instanceof Blob&&x.type===b.type&&await hash(new Uint8Array(await x.arrayBuffer()))===h;
-    if(await equal(current)){map.set(key,key);continue}
-    let nid=await alias(app,'image',key,h);let ex=await get(nid);while(ex&&!(await equal(ex))){nid='b'+random();ex=await get(nid)}
-    if(!ex)add.set(nid,b);map.set(key,nid)
-  }
-  if(missing)warnings.push('画像実体がない参照 '+missing+'件（他の画像へ結び付けません）。');
-  return {map,add,missing}
+  if(input.size)fail('画像ファイルはバックアップ対象外です。');
+  const map=new Map();let missing=0;
+  for(const key of [...new Set(ids)]){id(key);missing++;let nid=await alias(app,'missing-image',key,'missing');while(await get(nid))nid='b'+random();map.set(key,nid)}
+  if(missing)warnings.push('画像ファイルは含まれません。必要な画像は端末で選んでください。');
+  return {map,add:new Map(),missing};
 }
-async function collectAssets(ids,get,warnings){const out={};let missing=0;for(const key of [...new Set(ids)]){id(key);const blob=await get(key);if(blob instanceof Blob)out[key]=blob;else missing++}if(missing)warnings.push('端末に画像がない参照 '+missing+'件。');return out}
+async function sameBlob(a,b){return a instanceof Blob&&b instanceof Blob&&a.size===b.size&&a.type===b.type&&await hash(new Uint8Array(await a.arrayBuffer()))===await hash(new Uint8Array(await b.arrayBuffer()))}
 /* Writer HTML uses inline formatting created by contenteditable (especially Safari).
    ZIP export keeps the original style string as inert JSON. Restore reconstructs only
    the allowed formatting declarations using the detached element's CSSOM. Never apply
@@ -213,5 +164,5 @@ function safeHTML(s,assetMap,ids,options={}){
   }
   return t.innerHTML
 }
-g.BackupV1={MAX,fail,obj,arr,id,str,clone,checked,parse,canonical,strip,unique,nestedIds,hash,random,alias,claimOwner,version,plan,pack,read,filename,download,preview,exportNotice,allHistory,idbAll,write,historyPlan,stageHistory,assetPlan,stateCAS,runLocked,collectAssets,safeHTML,zip,unzip};
+g.BackupV1={MAX,fail,obj,arr,id,str,clone,checked,parse,canonical,strip,unique,nestedIds,hash,random,alias,claimOwner,version,plan,pack,read,filename,download,preview,exportNotice,allHistory,idbAll,write,historyPlan,stageHistory,assetPlan,stateCAS,runLocked,sameBlob,safeHTML};
 })(globalThis);

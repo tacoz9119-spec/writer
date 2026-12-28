@@ -1,7 +1,7 @@
 name: writer isolated save and sync review
 on:
   push:
-    branches: [main]
+    branches: [main, codex/json-backup-review-20261228]
     paths: [index.html, atomic-sync.test.cjs, sync-browser-test.py, .github/workflows/sync-review.yml]
   pull_request:
     branches: [main]
@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Pure backup and conditional synchronization tests
-        run: node --test backup-v1.test.cjs atomic-sync.test.cjs image-transfer-v1.test.cjs writer-image-v1.test.cjs
+        run: node --test backup-v1.test.cjs atomic-sync.test.cjs writer-image-v1.test.cjs
       - name: Install isolated browser
         run: |
           python3 -m venv .testvenv

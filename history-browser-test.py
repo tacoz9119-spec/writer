@@ -1,5 +1,5 @@
 """History/trash regression, with entirely synthetic data and Firebase blocked."""
-import os,sys,re,io,json,zipfile,http.server,socketserver,threading
+import os,sys,re,io,json,http.server,socketserver,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
@@ -21,7 +21,7 @@ window.T={
  pin:async id=>V.lock(async()=>{await vaultFlush();await V.save(T.row(id,'fixed'),{required:true,name:'固定テスト'})}),
  fail:async id=>{const old=V.stageDelete;V.stageDelete=async()=>{throw Error('injected failure')};try{await T.remove(id)}catch(e){}finally{V.stageDelete=old}},
  version:async id=>{const r=(await V.rows(id)).find(x=>x.fixed);await V.lock(()=>vaultVersion(r))},
- makeFile:x=>new File([Uint8Array.from(x)],'fixture.zip',{type:'application/zip'}),
+ makeFile:x=>new File([Uint8Array.from(x)],'fixture.json',{type:'application/json'}),
  pick:(id,f)=>{const e=document.getElementById(id),dt=new DataTransfer();dt.items.add(f);e.files=dt.files;e.dispatchEvent(new Event('change'))},
  conditional:async conflict=>{
   const old=window.fetch,calls=[],stamp='2026-12-26T00:00:00.123456Z',name='projects/fixture/databases/(default)/documents/users/test/docs/doc';
@@ -97,10 +97,8 @@ with sync_playwright() as p:
     def export(page):
         with page.expect_download(timeout=20000) as d:page.evaluate('T.export()')
         raw=Path(d.value.path()).read_bytes()
-        with zipfile.ZipFile(io.BytesIO(raw)) as z:
-            assert z.testzip() is None
-            data=json.loads(z.read('data.json'))
-            assert data['historySchema']==2
+        data=json.loads(raw)['data']
+        assert data['historySchema']==2
         return raw,data
     c,a,err,dialogs=fresh()
     id='w-fixture' if APP=='kousei' else 'fixture'

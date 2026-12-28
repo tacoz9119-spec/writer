@@ -68,8 +68,6 @@ window.T={
  dropMarker:()=>tx("kv","readwrite",s=>s.delete(OWNER_KEY)),
  tryClaim:id=>ownerBinding.claim(id,"fixture@example.invalid",false,()=>true),
  repairMirror:([uid,p,approved,active])=>ownerBinding.repairMirror(uid,p,()=>active,()=>approved),
- recoverMissing:([uid,p,proved,approved])=>ownerBinding.recoverMissing(uid,p,()=>true,async()=>proved,()=>approved),
- freshArea:uid=>createFreshWorkspace(uid,"fixture",()=>true), route:()=>readRecoveryRoute(), dropRoute:()=>localStorage.removeItem(RECOVERY_ROUTE_KEY), areaNames:async()=>[idb.name,(await histOpen()).name],
  raceClaim:async()=>{const a=ownerBindingFactory(),b=ownerBindingFactory();await Promise.all([a.load(async()=>false),b.load(async()=>false)]);return Promise.all([a.claim("account-A","A",false,()=>true),b.claim("account-B","B",false,()=>true)])},cloud:()=>cloneF(fixture),calls:()=>cloneF(calls),
  rows:()=>S.docs,
  seed:()=>vaultRestore({id:'item',title:'fixture',cat:S.cats[0].id,mode:'n',html:'<p>alpha <span class="cm" data-c="c1">commented</span></p>',memos:[{id:'m1',t:'memo'}],comments:{c1:{t:'comment'}},created:now()},'item'),
@@ -322,13 +320,13 @@ with sync_playwright() as p:
     assert sub.locator('.wsm-label').evaluate_all("es=>es.every(e=>{const r=document.createRange();r.selectNodeContents(e);const a=[...r.getClientRects()];return a.length>0&&Math.max(...a.map(x=>x.top))-Math.min(...a.map(x=>x.top))<1&&e.scrollWidth<=e.clientWidth+1})")
     assert sub.get_by_role('menuitem',name='ゴミ箱',exact=True).is_visible()
     assert sub.get_by_role('menuitem',name='編集中の原稿を緊急退避',exact=True).is_visible()
-    assert sub.get_by_role('menuitem',name='画像データを書き出す',exact=True).is_visible()
-    assert sub.get_by_role('menuitem',name='画像データを読み込む',exact=True).is_visible()
+    assert sub.get_by_role('menuitem',name='画像データを書き出す',exact=True).count()==0
+    assert sub.get_by_role('menuitem',name='画像データを読み込む',exact=True).count()==0
     page.keyboard.press('Escape')
     menu.get_by_role('menuitem',name='ヘルプ',exact=True).click()
     help_table=page.locator('.common-help-table')
     help_table.wait_for(state='visible')
-    assert '設定からZIP形式' in help_table.inner_text()
+    assert '設定からJSON形式' in help_table.inner_text()
     assert re.search(r'Version \d+\.\d+\.\d+',help_table.locator('..').inner_text()) is None
     help_style=help_table.evaluate("t=>{const p=t.parentElement,a=getComputedStyle(p),h=getComputedStyle(p.querySelector('h2')),first=getComputedStyle(t.querySelector('th')),last=getComputedStyle(t.querySelector('tr:last-child td'));return {width:Math.round(p.getBoundingClientRect().width),padding:a.padding,gap:a.gap,title:h.fontSize,weight:h.fontWeight,line:first.borderBottomWidth,color:first.borderBottomColor,last:last.borderBottomWidth,cellPadding:first.paddingTop}}")
     assert help_style=={'width':960,'padding':'20px','gap':'12px','title':'18px','weight':'400','line':'1px','color':help_style['color'],'last':'0px','cellPadding':'9px'} and help_style['color'] in ('rgb(230, 233, 233)','rgb(44, 51, 53)'),help_style
@@ -515,26 +513,6 @@ with sync_playwright() as p:
     assert '所有者情報が見つかりません' in page.locator('#syncOwnerMessage').inner_text()
     assert ev('x=>T.repairMirror(x)',['fixture-user','fixture',True,True]) is False
     assert ev('T.marker()') is None and ev('T.mirror()') is None
-    assert ev('x=>T.recoverMissing(x)',['fixture-user','fixture',False,True]) is False
-    assert ev('x=>T.recoverMissing(x)',['fixture-user','fixture',True,False]) is None
-    assert ev('T.marker()') is None and ev('T.mirror()') is None
-    assert ev('x=>T.recoverMissing(x)',['fixture-user','fixture',True,True]) is True
-    assert ev('T.marker()')['uid']=='fixture-user' and ev('T.ownerState().locked')
-    load();assert ev('T.marker()')['uid']=='fixture-user' and ev('T.mirror()')=='fixture-user'
-    ev('x=>T.start(x)',saved);assert not ev('T.ownerState().locked')
-    old_names=ev('T.areaNames()');old_marker=ev('T.marker()')
-    assert any(r['id']=='item' for r in ev('T.rows()'))
-    assert ev("T.freshArea('fixture-user')") is True
-    route=ev('T.route()');assert route['uid']=='fixture-user' and route['project']=='fixture'
-    load();assert ev('T.marker()')==old_marker and ev('T.ownerState().locked')
-    new_names=ev('T.areaNames()');assert all(a!=b for a,b in zip(old_names,new_names))
-    assert not any(r['id']=='item' for r in ev('T.rows()'))
-    ev('x=>T.start(x)',saved);assert not ev('T.ownerState().locked')
-    ev('T.sync()');assert any(r['id']=='item' for r in ev('T.rows()'))
-    assert ev("T.freshArea('other')") is False
-    ev('T.dropRoute()');load()
-    assert ev('T.areaNames()')==old_names and ev('T.marker()')==old_marker
-    assert any(r['id']=='item' for r in ev('T.rows()'))
     assert any(r['id']=='item' for r in ev('T.rows()'))
     assert not errors,errors
     c.close()

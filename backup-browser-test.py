@@ -1,5 +1,5 @@
 """Isolated Playwright smoke test. Only synthetic data. No production Firebase."""
-import tempfile, hashlib, http.server, io, json, os, re, socketserver, sys, threading, zipfile
+import tempfile, hashlib, http.server, io, json, os, re, socketserver, sys, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
@@ -31,14 +31,12 @@ window.__test={ready:()=>IDB.db&&S.mode!=='loading',snapshot:backupCurrent,cats:
 elif APP=='kousei':
     hook="""
 window.__test={ready:()=>IDB.db&&S.templates&&Store.authKnown,snapshot:backupWorks,importFile:importBackup,exportFile:exportBackup,schema:defaultTemplate,image:k=>IMGDB.get(k),history:()=>BAK.allHistory(histOpen),
-  exportImages:saveImageTransfer,importImages:loadImageTransfer,
   seed:async(color)=>{const w={id:'w-image-fixture',title:'synthetic',kind:'single',schema:defaultTemplate(),basic:{},people:[{id:'p-fixture',name:'synthetic',img:{id:'image-fixture',name:'synthetic'},values:{}}],length:20,plot:{},scenes:[]};S.works[w.id]=w;await IMGDB.open();if(color)await BAK.write(IMGDB.db,['imgs'],t=>{t.objectStore('imgs').add(window.__fixtureBlob,'image-fixture')});persistLocalNow();render();},
 };
 """
 elif APP=='writer':
     hook="""
 window.__test={ready:()=>idb&&S&&openedId,snapshot:()=>S.docs.filter(d=>!d.sample),cats:()=>S.cats,importFile:restoreBackup,exportFile:saveBackup,image:k=>idbGet('imgs',k),history:()=>BAK.allHistory(histOpen),
-  exportImages:saveImageTransfer,importImages:loadImageTransfer,
   seed:async(color)=>{const d={...blankDoc(S.cats[0].id,'g'),id:'doc-image-fixture',title:'synthetic',html:figHTML('image-fixture','synthetic'),dirty:false,sample:false};S.docs.push(d);try{await putDoc(d)}catch(e){throw Error('fixture document: '+e.message)}if(color){try{await BAK.write(idb,['imgs'],t=>t.objectStore('imgs').add(window.__fixtureBlob,'image-fixture'))}catch(e){throw Error('fixture image: '+e.message)}}await openDoc(d.id);},
   seedStyle:async({html,historyHtml})=>{const d={...blankDoc(S.cats[0].id,'g'),id:'doc-style-fixture',title:'Style fixture',html,dirty:false,sample:false};S.docs.push(d);await putDoc(d);await htx('readwrite',st=>st.add({doc:d.id,at:Date.now(),why:'synthetic',title:d.title,html:historyHtml,chars:1,h:'synthetic-history'}));},
   addNew:async f=>{ed.focus();const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);saved=r.cloneRange();await addImage(f);await doSave();const fig=[...ed.querySelectorAll('figure.im')].at(-1);if(!fig)throw Error('No inserted figure');let b=await idbGet('imgs',fig.dataset.img);return {id:fig.dataset.img,size:b.size,type:b.type}}
@@ -80,17 +78,16 @@ with sync_playwright() as p:
     def imp(page,data):
         page.evaluate('async x=>await __test.importFile(__testDataFile(x))',data)
         page.wait_for_timeout(900)
-    def binimp(page,raw,images=False):
-        page.evaluate('async x=>{const f=new File([Uint8Array.from(x.bytes)],"test.zip",{type:"application/zip"});await __test[x.images?"importImages":"importFile"](f)}',{'bytes':list(raw),'images':images})
+    def binimp(page,raw):
+        page.evaluate('async x=>{const f=new File([Uint8Array.from(x)],"test.json",{type:"application/json"});await __test.importFile(f)}',list(raw))
         page.wait_for_timeout(900)
     def download(page,fn):
         with page.expect_download(timeout=20000) as dl:page.evaluate(f'__test.{fn}()')
         raw=Path(dl.value.path()).read_bytes()
-        with zipfile.ZipFile(io.BytesIO(raw)) as z:
-            assert z.testzip() is None
-            m=json.loads(z.read('manifest.json'))
-            for k,v in m['files'].items():
-                assert hashlib.sha256(z.read(k)).hexdigest()==v['sha256']
+        payload=json.loads(raw)
+        assert payload['formatVersion']==2 and 'assets' not in payload
+        data=payload['data']
+        m={'counts':{'documents':len(data.get('docs',data.get('memos',data.get('works',[])))),'history':len(payload['history']),'images':0}}
         return raw,m
     if not os.environ.get('WRITER_STYLE_ONLY'):
         c,page,errors,dialogs,control=fresh()
@@ -121,34 +118,20 @@ with sync_playwright() as p:
         raw,manifest=download(page,'exportFile');assert manifest['counts']['documents']==n+2
         page.reload(wait_until='domcontentloaded');page.wait_for_function('window.__test && __test.ready()',timeout=20000);page.wait_for_timeout(600)
         assert len(snap(page))==n+2,(APP,'reload',snap(page))
-        other,p2,e2,d2,_=fresh();n2=len(snap(p2));binimp(p2,raw);assert len(snap(p2))==n2+2,(APP,'ZIP round trip',d2,e2,snap(p2))
+        other,p2,e2,d2,_=fresh();n2=len(snap(p2));binimp(p2,raw);assert len(snap(p2))==n2+2,(APP,'JSON round trip',d2,e2,snap(p2))
         assert not e2,e2;other.close();c.close()
-        print(APP,'PASS: cancel, legacy add/dedup/related difference, wrong app, ZIP SHA/CRC, reload, fresh environment restore',flush=True)
+        print(APP,'PASS: cancel, legacy add/dedup/related difference, wrong app, JSON, reload, fresh environment restore',flush=True)
         if APP in ('kousei','writer'):
-            # Same reference simulates the already-synced work/document, without Firebase.
             c,page,errors,dialogs,control=fresh()
             page.evaluate('async()=>{window.__fixtureBlob=await __fixturePNG("red");await __test.seed(true)}')
             page.wait_for_timeout(500)
-            raw,man=download(page,'exportImages');assert man['counts']['documents']==0 and man['counts']['images']==1
-            with zipfile.ZipFile(io.BytesIO(raw)) as z:
-                assert json.loads(z.read('data.json'))['docs']==[]
-                expected=z.read('assets/image-fixture.bin')
+            original=page.evaluate('async()=>[...new Uint8Array(await (await __test.image("image-fixture")).arrayBuffer())]')
+            raw,man=download(page,'exportFile')
+            assert man['counts']['images']==0 and b'image-fixture' in raw
+            assert len(original)>0
+            assert page.evaluate('async()=>[...new Uint8Array(await (await __test.image("image-fixture")).arrayBuffer())]')==original
+            assert not errors,errors
             c.close()
-            for conflict in (False,True):
-                c,page,errors,dialogs,control=fresh()
-                page.evaluate('async c=>{if(c)window.__fixtureBlob=await __fixturePNG("blue");await __test.seed(c)}',conflict)
-                page.wait_for_timeout(500)
-                old=page.evaluate('async()=>{const b=await __test.image("image-fixture");return b?[...new Uint8Array(await b.arrayBuffer())]:null}')
-                doc_ids=[x['id'] for x in snap(page)]
-                binimp(page,raw,images=True)
-                actual=page.evaluate('async()=>[...new Uint8Array(await (await __test.image("image-fixture")).arrayBuffer())]')
-                assert bytes(actual)==(bytes(old) if conflict else expected),(APP,'image byte comparison',dialogs,errors)
-                assert doc_ids==[x['id'] for x in snap(page)]
-                binimp(page,raw,images=True);assert doc_ids==[x['id'] for x in snap(page)]
-                binimp(page,raw,images=False);assert doc_ids==[x['id'] for x in snap(page)]
-                assert not errors,(APP,'image test errors',errors)
-                c.close()
-            print(APP,'PASS: image-only archive exact bytes, conflict preserves existing, repeated import, wrong operation rejected',flush=True)
         if APP=='writer':
             c,page,errors,dialogs,control=fresh()
             r=page.evaluate('''async()=>{
@@ -170,11 +153,11 @@ with sync_playwright() as p:
         page.evaluate('async x=>await __test.seedStyle(x)',{'html':html,'historyHtml':history_html})
         raw,man=download(page,'exportFile')
         assert man['counts']['documents']==1 and man['counts']['history']==1,man
-        with zipfile.ZipFile(io.BytesIO(raw)) as z:
-            archived=json.loads(z.read('data.json'))['docs'][0]
-            hist=json.loads(z.read('history.json'))[0]
-            assert archived['html']==html,(archived['html'],html)
-            assert hist['html']==history_html,(hist['html'],history_html)
+        payload=json.loads(raw)
+        archived=payload['data']['docs'][0]
+        hist=payload['history'][0]
+        assert archived['html']==html,(archived['html'],html)
+        assert hist['html']==history_html,(hist['html'],history_html)
         assert snap(page)[0]['html']==html
         assert not errors,errors
         c.close()

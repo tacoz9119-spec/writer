@@ -33,37 +33,32 @@ test('category mapping conflict, work prefix, deleted ID safety',async()=>{
   const c=await B.plan('Writer','category',[{id:'cat-a',name:'B'}],[{id:'cat-a',name:'A'}],x=>B.strip(x,['id']),x=>x.name+='（バックアップ）');
   assert.equal(c.add.length,1);assert.notEqual(c.mapping.get('cat-a'),'cat-a');
 });
-test('ZIP roundtrip manifest/contents/hash, image exact bytes, history and UTF8',async()=>{
-  const data={app:'Writer',version:'1.35',cats:[],docs:[{id:'a',html:'<p>日本語</p>'}]},history=[{doc:'a',at:1,html:'以前の版'}],img=new Blob([Uint8Array.of(137,80,78,71,1,2,3)],{type:'image/png'});
-  const {blob,manifest}=await B.pack('Writer','1.36.0',data,history,{image1:img},[],{history:'local'});
-  const r=await B.read(blob,'Writer',[],'1.36.0');
-  assert.deepEqual(r.data,data);assert.deepEqual(r.history,history);assert.deepEqual(await r.assets.get('image1').arrayBuffer(),await img.arrayBuffer());assert.equal(manifest.complete,true);
-  if(process.env.ZIP_OUTPUT)fs.writeFileSync(process.env.ZIP_OUTPUT,Buffer.from(await blob.arrayBuffer()));
+test('JSON roundtrip with history, trash, reference metadata and integrity; reject other formats and assets',async()=>{
+  const data={app:'Writer',version:'1.35',cats:[],docs:[{id:'a',html:'<figure data-img="image1">日本語</figure>'}],trash:[{id:'deleted'}]},history=[{doc:'a',at:1,html:'以前の版'}];
+  const {blob,manifest}=await B.pack('Writer','1.36.0',data,history,{},[],{history:'local',images:'references-only'});
+  assert.equal(blob.type,'application/json');assert.match(B.filename('Writer'),/\.json$/);
+  const raw=JSON.parse(await blob.text());assert.equal(raw.formatVersion,2);assert.deepEqual(raw.data,data);assert.deepEqual(raw.history,history);assert.equal(raw.assets,undefined);
+  const r=await B.read(blob,'Writer',[],'1.36.0');assert.deepEqual(r.data,data);assert.deepEqual(r.history,history);assert.equal(r.assets.size,0);assert.equal(manifest.complete,true);
   await assert.rejects(B.read(blob,'Tebikae',[],'9.0.0'));
-  const a=new Uint8Array(await blob.arrayBuffer());a[50]^=1;await assert.rejects(B.read(new Blob([a]),'Writer',[],'1.36.0'));
-  const files=B.unzip(new Uint8Array(await blob.arrayBuffer()));files.set('data.json',new TextEncoder().encode(JSON.stringify({...data,docs:[]})));await assert.rejects(B.read(B.zip(files),'Writer',[],'1.36.0'),/照合/);
+  await assert.rejects(B.read(new Blob([Uint8Array.of(80,75,3,4)]),'Writer',[],'1.36.0'));
+  raw.data.docs=[];await assert.rejects(B.read(JSON.stringify(raw),'Writer',[],'1.36.0'),/照合/);
+  await assert.rejects(B.pack('Writer','1.36.0',data,history,{image1:new Blob(['binary'])}));
 });
-test('invalid ZIP names, JSON dangerous keys, wrong app/version/duplicate IDs',async()=>{
-  assert.throws(()=>B.zip(new Map([['../bad','x']])));
+test('JSON dangerous keys, wrong app/version/duplicate IDs',async()=>{
   await assert.rejects(B.read('{"app":"Writer","docs":[],"__proto__":{}}','Writer',[],'1.36.0'));
   await assert.rejects(B.read('{"app":"Writer","version":"99.0","docs":[]}','Writer',[],'1.36.0'));
   await assert.rejects(B.read('{"app":"bunpitu","docs":[]}','Writer',[],'1.36.0'));
   assert.throws(()=>B.unique([{id:'d'},{id:'d'}],'docs'));
   assert.throws(()=>B.id('a"onclick'));
 });
-test('legacy formats and Writer artifact without app',async()=>{
-  let f=await B.read('{"app":"genko-script","version":1,"docs":[]}','hongaki',['genko-script'],'1.92.0');assert.equal(f.legacy,true);
-  f=await B.read('{"state":{"docs":[{"title":"test","html":"<p>x</p>"}]}}','Writer',[],'1.36.0');assert.equal(f.data.app,'Writer');
-  await assert.rejects(B.read('{"state":{"docs":[{"title":"test","d":"x"}]}}','Writer',[],'1.36.0'));
-});
-test('image collision, missing image never binds existing unrelated bytes',async()=>{
-  const old=new Blob(['old'],{type:'image/png'}),fresh=new Blob(['new'],{type:'image/png'});
-  const db=new Map([['image1',old]]);
-  const w=[];const p=await B.assetPlan('Writer',['image1'],new Map([['image1',fresh]]),k=>db.get(k),w);
-  assert.notEqual(p.map.get('image1'),'image1');assert.equal(p.add.size,1);assert.equal(await db.get('image1').text(),'old');
-  for(const [k,b] of p.add)db.set(k,b);
-  const repeat=await B.assetPlan('Writer',['image1'],new Map([['image1',fresh]]),k=>db.get(k),[]);assert.equal(repeat.add.size,0);
-  const missing=await B.assetPlan('Writer',['image1'],new Map(),k=>db.get(k),w);assert.equal(missing.missing,1);assert.notEqual(missing.map.get('image1'),'image1');assert.equal(missing.add.size,0);
+test('current emergency plain JSON can be read; image references never bind unrelated existing data',async()=>{
+ const f=await B.read('{"app":"Writer","version":"1.35","emergency":true,"docs":[]}','Writer',[],'1.36.0');assert.equal(f.legacy,true);
+ const old=new Blob(['old'],{type:'image/png'}),db=new Map([['image1',old]]),warnings=[];
+ const p=await B.assetPlan('Writer',['image1'],new Map(),k=>db.get(k),warnings);
+ assert.equal(p.missing,1);assert.notEqual(p.map.get('image1'),'image1');assert.equal(p.add.size,0);assert.equal(db.get('image1'),old);
+ await assert.rejects(B.assetPlan('Writer',['image1'],new Map([['image1',old]]),k=>db.get(k),[]));
+ assert.equal(await B.sameBlob(old,new Blob(['old'],{type:'image/png'})),true);
+ assert.equal(await B.sameBlob(old,new Blob(['new'],{type:'image/png'})),false);
 });
 test('owner association explicit and no different account sync',()=>{
   assert.equal(B.claimOwner('test','a','a@example.invalid',true),true);
