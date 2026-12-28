@@ -1,0 +1,39 @@
+name: Proofreading panel targeted smoke test
+on:
+  push:
+    branches: [codex/proof-panels-smoke-20261228]
+permissions:
+  contents: read
+jobs:
+  proof-panels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: review
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: tacoz9119-spec/hongaki
+          ref: a6a7af66f295cbc2a6c9a2a0492d4feb783374a5
+          path: hongaki
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: tacoz9119-spec/bunpitu
+          ref: 7a72cef08da35aacb5aee44f799a15a374ea6b58
+          path: bunpitu
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: tacoz9119-spec/writer
+          ref: 6e25011760a89bd46806b41df71db3d21e1eed40
+          path: writer
+          persist-credentials: false
+      - name: One Chrome browser test (no browser installation)
+        run: |
+          google-chrome --version
+          python3 -m venv .testvenv
+          .testvenv/bin/pip -q install playwright==1.66.1
+          .testvenv/bin/python review/review-proof.py
