@@ -134,6 +134,12 @@ with sync_playwright() as p:
             c.close()
         if APP=='writer':
             c,page,errors,dialogs,control=fresh()
+            # A fresh Writer workspace no longer creates a manuscript implicitly.
+            assert not snap(page)
+            page.get_by_role('button',name='原稿',exact=True).click()
+            page.get_by_role('menuitem',name='新しい原稿',exact=True).click()
+            page.wait_for_function("document.querySelector('#ed').isContentEditable && document.querySelector('#cards .card.cur')")
+            assert len(snap(page))==1
             r=page.evaluate('''async()=>{
                 const src=await __fixturePNG("rgba(20,30,40,0.5)",2400,1800);
                 const p=await WriterImageV1.prepare(src).catch(e=>{throw Error("resize large: "+e.message)});
