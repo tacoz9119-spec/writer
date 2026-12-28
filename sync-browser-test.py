@@ -360,7 +360,7 @@ with sync_playwright() as p:
         backup_menu.get_by_role('menuitem',name='バックアップから読み込む',exact=True).click()
     chooser=chooser_info.value
     assert chooser.element.get_attribute('id')=='fileBk'
-    assert '.zip' in chooser.element.get_attribute('accept') and '.json' in chooser.element.get_attribute('accept')
+    assert chooser.element.get_attribute('accept')=='.json,application/json'
     chooser.set_files([])
     assert not page.locator('#bkIn,#bkFile,#bkGo').count()
     menu.wait_for(state="hidden")
