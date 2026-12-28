@@ -132,6 +132,11 @@ html.touch .lgbox input{font-size:16px}
 .empty{font-size:12px;color:var(--muted);padding:8px 2px;line-height:1.6}
 .ol{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;border:0;border-radius:5px;background:transparent;text-align:left;padding:8px 6px;line-height:1.5}
 .ol:hover{background:var(--pill)}
+#toc .ol[data-move]{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#toc .ol.toc-source{opacity:.45;cursor:grabbing}
+.toc-drop-line{position:fixed;z-index:42;height:2px;background:var(--ink);pointer-events:none;border-radius:1px}
+.toc-drag-label{position:fixed;z-index:43;max-width:min(320px,70vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 10px;pointer-events:none;background:var(--paper);color:var(--ink);font:400 13px/1.5 var(--wu-font);border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.12),0 8px 20px rgba(0,0,0,.14)}
+
 .ol .t{font-size:13px}.ol.l0 .t{font-size:14px}   /* 級は字下げと文字の大きさで見分ける。太字にしない */
 .ol .n{flex:0 0 auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .bsec{display:flex;flex-direction:column;gap:6px}
@@ -1409,7 +1414,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.17';
+const VERSION='1.41.18';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2775,8 +2780,53 @@ function delCat(c){
 }
 
 /* ---------- 見出しの一覧 ---------- */
+/* 原稿直下の見出しを木にする。節は次の同格以上の見出しまで（本文、画像、表なども含む）。
+   表・引用等の内側の見出しは、そのブロックの一部として移動する。 */
+function tocLevel(node){return node?.nodeType===1&&/^H[1-4]$/.test(node.tagName)?+node.tagName[1]:0}
+function tocTree(blocks){
+  const tree=[],stack=[];
+  blocks.forEach((node,start)=>{
+    const level=tocLevel(node);if(!level)return;
+    while(stack.length&&stack.at(-1).level>=level)stack.pop().end=start;
+    const parent=stack.at(-1)||null,entry={node,start,end:blocks.length,level,parent,children:[]};
+    if(parent)parent.children.push(entry);tree.push(entry);stack.push(entry);
+  });
+  return tree;
+}
+/* 移動前に、見出しの親子関係を実際のレベルで再計算して検証する。
+   移動元以外の親子関係や節の本文を意図せず変える位置にはドロップできない。 */
+function tocMovePlan(tree,source,target,position,min,max){
+  if(!source||!target||source===target||!tree.includes(source)||!tree.includes(target))return null;
+  if(target.start>=source.start&&target.start<source.end)return null;
+  const moving=tree.filter(x=>x.start>=source.start&&x.start<source.end);
+  const group=new Set(moving),siblings=tree.filter(x=>!group.has(x));
+  let at,level,parent;
+  if(position==='child'){
+    const first=target.children.find(x=>!group.has(x));
+    at=first?first.start:target.end;level=first?first.level:target.level+1;parent=target;
+  }else if(position==='before'||position==='after'){
+    at=position==='before'?target.start:target.end;level=target.level;parent=target.parent;
+  }else return null;
+  // The insertion point must not split the moved section.
+  if(at>source.start&&at<source.end)return null;
+  const delta=level-source.level,levels=new Map(moving.map(x=>[x,x.level+delta]));
+  if([...levels.values()].some(v=>v<min||v>max))return null;
+  if(!delta&&(at===source.start||at===source.end))return null;
+  let i=siblings.findIndex(x=>x.start>=at);if(i<0)i=siblings.length;
+  const ordered=[...siblings.slice(0,i),...moving,...siblings.slice(i)],stack=[];
+  for(const x of ordered){
+    const l=levels.get(x)??x.level;
+    while(stack.length&&stack.at(-1).level>=l)stack.pop();
+    if((stack.at(-1)?.entry||null)!==(x===source?parent:x.parent))return null;
+    stack.push({entry:x,level:l});
+  }
+  return {source,target,at,delta,level,levels,position};
+}
+let tocViewHeads=[],tocDrag=null;
 function renderToc(){
   const hs=[...ed.querySelectorAll('h1,h2,h3,h4')];
+  const active=document.activeElement?.closest?.('#toc .ol'),focused=active?tocViewHeads[+active.dataset.i]:null;
+  tocViewHeads=hs;
   $('#tocCap').textContent='見出し '+hs.length+'件';
   if(!hs.length){$('#toc').innerHTML='<div class="empty">見出しはまだありません。</div>';return}
   const lv=h=>+h.tagName[1];const min=Math.min(...hs.map(lv));
@@ -2784,11 +2834,128 @@ function renderToc(){
   $('#toc').innerHTML=hs.map((h,i)=>{
     let n=0;const L=lv(h);let k=blocks.indexOf(h)+1;
     for(;k<blocks.length;k++){const b=blocks[k];if(/^H[1-4]$/.test(b.tagName)&&lv(b)<=L)break;if(b.tagName!=='FIGURE')n+=b.textContent.replace(/[\r\n]/g,'').length}
-    const d=L-min;
-    return '<button class="ol l'+d+'" type="button" data-i="'+i+'" style="padding-left:'+(6+d*16)+'px"><span class="t">'+esc(h.textContent.trim()||'（空の見出し）')+'</span><span class="n">'+n.toLocaleString()+'字</span></button>'
+    const d=L-min,move=h.parentNode===ed?' data-move="1" aria-keyshortcuts="ArrowUp ArrowDown"':'';
+    return '<button class="ol l'+d+'" type="button" data-i="'+i+'"'+move+' style="padding-left:'+(6+d*16)+'px"><span class="t">'+esc(h.textContent.trim()||'（空の見出し）')+'</span><span class="n">'+n.toLocaleString()+'字</span></button>'
   }).join('');
+  const i=hs.indexOf(focused);if(i>=0)$('#toc').children[i]?.focus({preventScroll:true});
 }
 $('#toc').addEventListener('click',e=>{const b=e.target.closest('.ol');if(!b)return;const h=ed.querySelectorAll('h1,h2,h3,h4')[+b.dataset.i];if(h){h.scrollIntoView({block:'start',behavior:'smooth'});const r=document.createRange();r.selectNodeContents(h);r.collapse(false);ed.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(r)}});
+function canReorderToc(){return !!S&&!!doc()&&openedId===S.cur&&!ownerLocked()&&!insertingImage&&ed.isContentEditable}
+function tocSnapshot(){
+  if(!canReorderToc())return null;
+  const blocks=[...ed.childNodes],tree=tocTree(blocks),heads=[...ed.querySelectorAll('h1,h2,h3,h4')];
+  if(heads.length!==tocViewHeads.length||heads.some((h,i)=>h!==tocViewHeads[i]))return null;
+  const mode=doc().mode||'g';
+  return {docId:S.cur,version:editVersion,mode,blocks,tree,heads,entryByNode:new Map(tree.map(x=>[x.node,x])),blockIndex:new Map(blocks.map((n,i)=>[n,i])),min:mode==='n'?2:1,max:mode==='n'?3:4};
+}
+function validTocSnapshot(d){
+  if(!d||!canReorderToc()||S.cur!==d.docId||editVersion!==d.version||(doc().mode||'g')!==d.mode)return false;
+  const blocks=ed.childNodes;return blocks.length===d.blocks.length&&d.blocks.every((n,i)=>blocks[i]===n);
+}
+/* 原稿のノードそのものを移動。階層を変更するときだけ見出しタグを作り直し、
+   その属性と子ノードをそのまま移す（画像・表・コメント・書式を保持）。 */
+function applyTocMove(d,plan){
+  if(!validTocSnapshot(d)||!plan)return false;
+  const p=tocMovePlan(d.tree,plan.source,plan.target,plan.position,d.min,d.max);if(!p)return false;
+  const {start,end}=p.source,ref=d.blocks[p.at===start?end:p.at]||null,section=d.blocks.slice(start,end);
+  const replacements=new Map();
+  if(p.delta)for(const [h,l] of p.levels){
+    const next=document.createElement('h'+l);
+    for(const a of h.node.attributes)next.setAttribute(a.name,a.value);
+    replacements.set(h.node,next);
+  }
+  pushUndo();
+  const frag=document.createDocumentFragment();
+  for(const n of section){
+    const h=replacements.get(n);
+    if(h){while(n.firstChild)h.appendChild(n.firstChild);n.remove();frag.appendChild(h)}
+    else frag.appendChild(n);
+  }
+  ed.insertBefore(frag,ref);saved=null;
+  const moved=replacements.get(p.source.node)||p.source.node;
+  changed(true);renderToc();
+  const i=tocViewHeads.indexOf(moved);if(i>=0)$('#toc').children[i]?.focus({preventScroll:true});
+  return true;
+}
+function tocTopBlock(h){while(h&&h.parentNode!==ed)h=h.parentNode;return h}
+function tocMoveRow(d,row){
+  const h=d.heads[+row.dataset.i];return d.entryByNode.get(h);
+}
+function tocGroupRows(d,entry){
+  return d.rows.filter(row=>{const i=d.blockIndex.get(tocTopBlock(d.heads[+row.dataset.i]));return i>=entry.start&&i<entry.end});
+}
+function tocLevelLabel(d,l){return d.mode==='n'?(l===2?'大見出し':'小見出し'):'H'+l}
+function tocDragPosition(){
+  const d=tocDrag;if(!d)return;
+  d.plan=null;d.line.hidden=true;
+  d.label.textContent=d.title;
+  d.label.style.left=Math.max(8,Math.min(d.x+12,innerWidth-d.label.offsetWidth-8))+'px';
+  d.label.style.top=Math.max(8,d.y-40)+'px';
+  if(!validTocSnapshot(d)||!d.row.isConnected)return;
+  const pane=d.pane.getBoundingClientRect();
+  if(d.x<pane.left-16||d.x>pane.right+16||d.y<pane.top-28||d.y>pane.bottom+28)return;
+  const candidates=d.rows.filter(row=>{const x=tocMoveRow(d,row);return x&&!(x.start>=d.source.start&&x.start<d.source.end)});
+  if(!candidates.length)return;
+  // The dragged subtree is not a possible drop target.
+  if(d.group.some(row=>{const r=row.getBoundingClientRect();return d.y>=r.top&&d.y<r.bottom}))return;
+  let hit=candidates.find(row=>d.y<row.getBoundingClientRect().bottom);
+  let position='after';
+  if(!hit)hit=candidates.at(-1);
+  else {
+    const r=hit.getBoundingClientRect(),t=hit.querySelector('.t').getBoundingClientRect();
+    position=d.y<r.top+r.height/2?'before':d.x-d.x0>=24&&d.x>t.left+28?'child':'after';
+  }
+  const target=tocMoveRow(d,hit),plan=tocMovePlan(d.tree,d.source,target,position,d.min,d.max);if(!plan)return;
+  const r=hit.getBoundingClientRect();
+  const endRow=position==='after'?tocGroupRows(d,target).at(-1):hit;
+  const child=d.rows.find(row=>tocMoveRow(d,row)?.start===plan.at);
+  const y=position==='before'?r.top:position==='child'?(plan.at<target.end&&child?child.getBoundingClientRect().top:r.bottom):endRow.getBoundingClientRect().bottom;
+  // A long subtree can extend below the scroll viewport: keep the line visible at its edge.
+  const lineY=Math.max(pane.top+1,Math.min(y,pane.bottom-1));
+  // Align the insertion line with the actual future heading indentation.
+  const min=Math.min(...d.heads.map(tocLevel).filter(Boolean),plan.level);
+  const left=Math.max(pane.left+4,r.left+6+(plan.level-min)*16);
+  d.line.style.left=left+'px';d.line.style.top=(lineY-1)+'px';d.line.style.width=Math.max(18,Math.min(r.right,pane.right)-left-4)+'px';d.line.hidden=false;
+  if(plan.delta)d.label.textContent=tocLevelLabel(d,plan.level)+' · '+d.title;
+  d.plan=plan;
+}
+function tocDragScroll(){
+  const d=tocDrag;if(!d)return;d.raf=0;
+  if(!validTocSnapshot(d)||!d.row.isConnected){d.plan=null;d.line.hidden=true;return}
+  const r=d.pane.getBoundingClientRect();
+  if(d.x<r.left-16||d.x>r.right+16||d.y<r.top-28||d.y>r.bottom+28)return;
+  const v=d.y<r.top+38?-Math.ceil((r.top+38-d.y)/6):d.y>r.bottom-38?Math.ceil((d.y-r.bottom+38)/6):0;
+  if(v){const before=d.pane.scrollTop;d.pane.scrollTop+=v;if(d.pane.scrollTop!==before){tocDragPosition();d.raf=requestAnimationFrame(tocDragScroll)}}
+}
+installHoldDrag($('#toc'),target=>{
+  const row=target.closest('.ol[data-move]');return row&&row.parentNode===$('#toc')&&canReorderToc()?row:null;
+},(row,x,y)=>{
+  const d=tocSnapshot();if(!d||d.tree.length<2)return false;
+  const source=tocMoveRow(d,row);if(!source)return false;
+  Object.assign(d,{row,source,rows:[...$('#toc').children],pane:$('#pToc'),x0:x,x,y,raf:0,title:row.querySelector('.t').textContent,plan:null});
+  d.group=tocGroupRows(d,source);
+  d.line=document.createElement('div');d.line.className='toc-drop-line';d.line.hidden=true;d.line.setAttribute('aria-hidden','true');
+  d.label=document.createElement('div');d.label.className='toc-drag-label';d.label.setAttribute('aria-hidden','true');
+  document.body.append(d.line,d.label);d.group.forEach(r=>r.classList.add('toc-source'));tocDrag=d;
+  tocDragPosition();return true;
+},(x,y)=>{
+  if(!tocDrag)return;tocDrag.x=x;tocDrag.y=y;tocDragPosition();
+  if(!tocDrag.raf)tocDrag.raf=requestAnimationFrame(tocDragScroll);
+},(apply,p)=>{
+  const d=tocDrag;tocDrag=null;if(!d)return;
+  if(d.raf)cancelAnimationFrame(d.raf);d.line.remove();d.label.remove();d.group.forEach(r=>r.classList.remove('toc-source'));
+  if(apply&&p.moved&&d.plan)applyTocMove(d,d.plan);
+});
+// Arrow keys reorder adjacent siblings at the same level; ordinary clicks still navigate.
+$('#toc').addEventListener('keydown',e=>{
+  if(e.isComposing||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
+  const row=e.target.closest('.ol[data-move]'),d=row&&tocSnapshot();if(!d)return;
+  const source=tocMoveRow(d,row);if(!source)return;
+  const siblings=d.tree.filter(x=>x.parent===source.parent),i=siblings.indexOf(source),up=e.key==='ArrowUp',target=siblings[i+(up?-1:1)];
+  if(!target||target.level!==source.level)return;
+  const p=tocMovePlan(d.tree,source,target,up?'before':'after',d.min,d.max);if(!p)return;
+  e.preventDefault();e.stopPropagation();applyTocMove(d,p);
+});
 
 /* ---------- ボード ---------- */
 let bAdding=null;
@@ -3554,7 +3721,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ等を同期。画像・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からZIP形式で保存・読み込み。旧JSONにも対応"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"],["画像データ","設定から画像データを書き出し・読み込み。画像ファイルは自動同期しない"]];
+  const rows=[["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ等を同期。画像・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からZIP形式で保存・読み込み。旧JSONにも対応"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"],["画像データ","設定から画像データを書き出し・読み込み。画像ファイルは自動同期しない"]];
   const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
   dl.el.querySelector('.x').onclick=()=>{dl.close();settingsMenu.back('help')};
 }
