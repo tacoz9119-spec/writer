@@ -140,17 +140,15 @@ html.touch .lgbox input{font-size:16px}
 .ol .t{font-size:13px}.ol.l0 .t{font-size:14px}   /* 級は字下げと文字の大きさで見分ける。太字にしない */
 .ol .n{flex:0 0 auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .bsec{display:flex;flex-direction:column;gap:6px}
-/* メモタブ：基本ルール・表記ルール・「この原稿のメモ」の見出しまでは固定し、メモのカードだけをスクロールする。
-   上の2つが長くて残りが180pxより狭くなるときは、タブ全体がスクロールする */
-#pBoard .hr,#bsRules,#bsNot{flex:0 0 auto}
-#pBoard .hr{margin:-2px 0 -6px}
-#pBoard .bsec{gap:0}
+/* メモは原稿固有のメモだけ、校正にカテゴリの基本ルール・表記ルールを表示する */
+#bsRules,#bsNot{flex:0 0 auto}
+#pBoard .bsec,#pLint .bsec{gap:0}
 /* 基本ルール・表記ルールを畳む：見出しの左の▾と見出しの文字のどこを押してもよい */
 .fold{display:flex;align-items:center;gap:4px;margin-left:-4px;padding:0 4px;height:28px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-width:0}
 .fold:hover{background:var(--pill)}
 .fold svg{flex:0 0 14px;width:14px;height:14px;color:var(--muted);transition:transform .15s}
 .fold[aria-expanded="false"] svg{transform:rotate(-90deg)}   /* 見出しの行（32px）のすぐ下から一覧を始める */
-#pBoard .bsec>.bform{margin-bottom:6px}   /* 追加の入力欄と一覧のあいだは6px */
+#pBoard .bsec>.bform,#pLint .bsec>.bform{margin-bottom:6px}   /* 追加の入力欄と一覧のあいだは6px */
 #bsMemos .mscroll>.bform{margin-bottom:0}   /* タブの中の間隔10pxと合わせて、線の上8px・下4px */
 #bsMemos{flex:1 1 0;min-height:180px}
 .mscroll{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:0 -12px;padding:0 12px 8px}
@@ -191,7 +189,6 @@ html.touch .lgbox input{font-size:16px}
 /* 校正の指摘を本文に表示（本文のHTMLには何も足さず、画面に重ねて描くだけ） */
 #ed::highlight(lint),#ed *::highlight(lint){text-decoration:underline wavy var(--accent);text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
 #ed::highlight(lintsel),#ed *::highlight(lintsel){background-color:var(--lintsel);text-decoration:underline wavy var(--accent);text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none}
-#pLint .meta{align-items:center;padding:0 2px 0 6px}
 /* 検索 */
 ::highlight(find){background-color:var(--hit)}
 ::highlight(findcur){background-color:var(--hitcur)}
@@ -328,6 +325,18 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
   [data-ph]:empty::before{content:none}
 }
 @media (max-width:900px){#side,#cmts{display:none}.bar{overflow-x:auto}}
+/* 校正パネル：3アプリ共通の結果表示 */
+.proof-summary{flex:0 0 auto;margin:0;padding:0 4px;font:400 12px/1.6 var(--wu-font);color:var(--wu-muted);font-variant-numeric:tabular-nums}
+:is(#lList,#lints):empty{display:none}
+:is(#lList,#lints) .proof-item{padding:6px;border:0;border-radius:5px;background:transparent;text-align:left;font:400 12px/1.5 var(--wu-font)}
+:is(#lList,#lints) .proof-item:hover,:is(#lList,#lints) .proof-item.on{background:var(--pill)}
+:is(#lList,#lints) .proof-item .k{display:block;font:400 14px/1.5 var(--wu-font);color:var(--accent);white-space:normal;overflow-wrap:anywhere}
+:is(#lList,#lints) .proof-item .s{display:block;font:400 12px/1.5 var(--wu-font);overflow-wrap:anywhere;word-break:normal}
+:is(#lList,#lints) .proof-item mark{background:var(--hit);color:inherit;border-radius:2px;box-shadow:none}
+#side:has(>#pLint:not([hidden])){gap:8px}
+#pLint{gap:6px}
+#pLint #lints{max-height:50%;overflow-y:auto;flex:0 0 auto}
+#pLint .bsec{margin-top:6px}
 </style>
 <style id="common-management-style">
 /* ミニマル：囲み枠をなくし、見出しの下の線と行間の薄い線で区切る。 */
@@ -788,15 +797,13 @@ function createWritingSettingsMenu(o){
       <div id="toc"></div>
     </div>
     <div class="pane" id="pBoard" hidden>
-      <div class="bsec" id="bsRules"></div>
-      <div class="hr"></div>
-      <div class="bsec" id="bsNot"></div>
-      <div class="hr"></div>
       <div class="bsec" id="bsMemos"></div>
     </div>
     <div class="pane" id="pLint" hidden>
-      <div class="meta"><span id="lintCap"></span></div>
+      <div class="proof-summary" id="lintCap">指摘事項はありません</div>
       <div id="lints"></div>
+      <div class="bsec" id="bsRules"></div>
+      <div class="bsec" id="bsNot"></div>
     </div>
     <div class="pane" id="pFind" hidden>
       <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="fq" type="search" placeholder="この原稿を検索" aria-label="この原稿の中を検索" autocomplete="off" enterkeyhint="search"></label>
@@ -1380,7 +1387,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.22';
+const VERSION='1.41.23';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -3025,7 +3032,8 @@ function boardOp(op){
 /* 直している最中に、ほかの場所を押したら決定する */
 document.addEventListener('click',e=>{if(bEdit&&!e.target.closest('.bedit'))endEdit(true)},true);
 function boardList(s){if(s==='r')return cat().rules;if(s==='n'){const c=cat();c.notation=c.notation||[];return c.notation}const d=doc();d.memos=d.memos||[];return d.memos}
-$('#pBoard').addEventListener('click',e=>{
+for(const boardPane of [$('#pBoard'),$('#pLint')]){
+boardPane.addEventListener('click',e=>{
   const op=e.target.closest('[data-op]');if(op){boardOp(op.dataset.op);return}
   const fd=e.target.closest('[data-fold]');if(fd){const k=fd.dataset.fold;S.prefs.fold=S.prefs.fold||{};S.prefs.fold[k]=!S.prefs.fold[k];if(bAdding===k)bAdding=null;renderBoard();save();return}
   const a=e.target.closest('[data-add]');if(a){bAdding=a.dataset.add;bEdit=null;if(S.prefs.fold&&S.prefs.fold[bAdding]){S.prefs.fold[bAdding]=false;save()}renderBoard();return}
@@ -3033,7 +3041,7 @@ $('#pBoard').addEventListener('click',e=>{
   const b=e.target.closest('.bit');if(!b||getSelection().toString())return;
   bAdding=null;bEdit={s:b.dataset.s,id:b.dataset.id};renderBoard();
 });
-$('#pBoard').addEventListener('contextmenu',e=>{
+boardPane.addEventListener('contextmenu',e=>{
   const b=e.target.closest('.bit');if(!b)return;e.preventDefault();
   const list=boardList(b.dataset.s),it=list.find(x=>x.id===b.dataset.id);
   if(b.dataset.s==='n'){
@@ -3052,7 +3060,9 @@ $('#pBoard').addEventListener('contextmenu',e=>{
     {t:'削除',on:()=>{const sc=b.dataset.s,i=list.indexOf(it);list.splice(i,1);touchBoard(sc);renderBoard();save();toast('メモを削除しました',()=>{list.splice(i,0,it);touchBoard(sc);renderBoard();save()})}}
   ]);
 });
-$('#pBoard').addEventListener('dragstart',e=>{const b=e.target.closest('.bit');if(!b||b.dataset.s==='n')return;const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);e.dataTransfer.setData('text/plain',it.t)});
+boardPane.addEventListener('dragstart',e=>{const b=e.target.closest('.bit');if(!b||b.dataset.s==='n')return;const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);e.dataTransfer.setData('text/plain',it.t)});
+
+}
 
 /* ---------- 校正 ---------- */
 const PAIRS=[['「','」'],['『','』'],['（','）'],['【','】'],['(',')']];
@@ -3104,8 +3114,8 @@ function renderLint(){
   const nots=(cat().notation||[]);
   ed.querySelectorAll('p,li,h1,h2,h3,h4,blockquote,td,th').forEach(b=>{if(b.querySelector('p,li'))return;lintBlock(b,yure,nots).forEach(h=>lintHits.push([b,...h]))});
   lintSel=prev?lintHits.findIndex(h=>h[0]===prev[0]&&h[1]===prev[1]&&h[3]===prev[3]):-1;
-  $('#lintCap').textContent=lintHits.length?lintHits.length+'か所':'見つかった箇所はありません';
-  $('#lints').innerHTML=lintHits.map(([b,i,l,k],n)=>{const t=b.textContent;const s=t.slice(Math.max(0,i-14),i),w=t.slice(i,i+l),a=t.slice(i+l,i+l+14);return '<button class="lint'+(n===lintSel?' on':'')+'" type="button" data-n="'+n+'"><span class="k">'+k+'</span><span class="s">'+esc(s)+'<mark>'+esc(w)+'</mark>'+esc(a)+'</span></button>'}).join('');
+  $('#lintCap').textContent=lintHits.length?lintHits.length+'件':'指摘事項はありません';
+  $('#lints').innerHTML=lintHits.map(([b,i,l,k],n)=>{const t=b.textContent;const s=t.slice(Math.max(0,i-14),i),w=t.slice(i,i+l),a=t.slice(i+l,i+l+14);return '<button class="lint proof-item'+(n===lintSel?' on':'')+'" type="button" data-n="'+n+'"><span class="k">'+k+'</span><span class="s">'+esc(s)+'<mark>'+esc(w)+'</mark>'+esc(a)+'</span></button>'}).join('');
   paintLint();
 }
 /* 校正の印：CSS Custom Highlight API で本文に重ねて描く。保存・書き出しには入らない */
@@ -3649,7 +3659,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[["原稿一覧","原稿をドラッグして並べ替え（タッチでは長押し）。並び順は端末間で同期"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・表記ルール","校正で検出した箇所を本文に波線で表示。表記ルールはメモタブで登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ・表記ルール・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
+  const rows=[["原稿一覧","原稿をドラッグして並べ替え（タッチでは長押し）。並び順は端末間で同期"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・ルール","校正で検出した箇所を本文に波線で表示。校正タブでカテゴリごとの基本ルール（確認用）・表記ルール（自動検出用）を登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ・表記ルール・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
   const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
   dl.el.querySelector('.x').onclick=()=>{dl.close();settingsMenu.back('help')};
 }
