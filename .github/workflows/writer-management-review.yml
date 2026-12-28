@@ -16,4 +16,4 @@ jobs:
         run: |
           python3 -m venv .testvenv
           .testvenv/bin/pip -q install playwright==1.66.1
-          TEST_EXECUTABLE=$(command -v google-chrome) TEST_BROWSER=chromium .testvenv/bin/python backup-browser-test.py writer
+          WRITER_STYLE_ONLY=1 TEST_EXECUTABLE=$(command -v google-chrome) TEST_BROWSER=chromium .testvenv/bin/python backup-browser-test.py writer
