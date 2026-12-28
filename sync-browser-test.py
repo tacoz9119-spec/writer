@@ -61,7 +61,7 @@ function snapshot(ids,changes=ids,meta={}){
 }
 window.T={
  confirmFixture:()=>delDlg(),
- ready:()=>idb&&S&&openedId&&authKnown,
+ ready:()=>idb&&S&&authKnown,
  flush:()=>requireSaved(),
  start:fixtureStart,ownerState:()=>({kind:ownerBinding.kind,reason:ownerBinding.reason,uid:ownerBinding.owner(),locked:ownerLocked(),authKnown}),
  marker:()=>tx("kv","readonly",s=>s.get(OWNER_KEY)),mirror:()=>localStorage.getItem(OWNER_MIRROR),
@@ -261,7 +261,7 @@ with sync_playwright() as p:
             btn=page.get_by_role('button',name=title,exact=True)
             btn.click()
             root=page.locator('#menus .toolbar-menu:not(.sub)')
-            names=['カテゴリを移す'] if title=='原稿' else ['文字の大きさ','書体']
+            names=[] if title=='原稿' else ['文字の大きさ','書体']
             assert_toolbar_width(root,vw,vh)
             anchor=btn.bounding_box(); bounds=root.bounding_box()
             assert abs(bounds['y']-(anchor['y']+anchor['height']+4))<=1,(title,vw,vh,anchor,bounds)
@@ -420,7 +420,7 @@ with sync_playwright() as p:
     assert ev('T.detailFixture(0,true)')=={'pending':False,'receive':True}
     assert ev('T.detailFixture(0,false)')=={'pending':False,'receive':False}
     scope_text=page.locator('#settings-scope').inner_text()
-    assert '同期対象：原稿・カテゴリ・表記ルール・画像の参照情報' in scope_text and '端末のみ：画像ファイル・履歴・ゴミ箱' in scope_text
+    assert '同期対象：原稿・タグ・ルールセット・画像の参照情報' in scope_text and '端末のみ：画像ファイル・履歴・ゴミ箱' in scope_text
     n=ev('T.listenCount()');posts=sum(x['method']=='POST' for x in ev('T.calls()'))
     page.locator('#settings-now').click();page.wait_for_function(f'T.listenCount()>{n}')
     assert not ev('T.status().ready') and ev('T.status().last')==stamp
@@ -556,3 +556,4 @@ with sync_playwright() as p:
     assert not errors,errors
     print('PASS: durable owner marker, loss of mirror, legacy migration, mismatch and missing-owner lock, atomic first association')
     c.close();browser.close()
+

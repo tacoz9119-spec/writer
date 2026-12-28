@@ -103,7 +103,7 @@ test('Writer category receive failure does not block other documents and categor
  const f=receiveFixture();f.rows.delete('unsent');f.bad.clear();f.bad.add('_cats');
  await f.notify(['_cats','later']);assert.ok(f.rows.has('later'));assert.equal(f.el.title,'同期に失敗（再試行します）');assert.equal(f.context.lastSync,0);
  f.bad.clear();await f.retry();assert.equal(f.calls.at(-1),'_cats');assert.equal(f.catsMeta.remoteAt,1);assert.equal(f.el.title,'同期済み');
- f.catsMeta.conflict={remote:[]};f.run('updateSave()');assert.equal(f.el.title,'カテゴリ・表記ルールの競合を確認してください');assert.equal(f.run('syncComplete()'),false);
+ f.catsMeta.conflict={remote:[]};f.run('updateSave()');assert.equal(f.el.title,'タグ・ルールセットの競合を確認してください');assert.equal(f.run('syncComplete()'),false);
  delete f.catsMeta.conflict;f.run('stopSync();updateSave()');await f.notify(['later'],[]);
  assert.equal(f.calls.at(-1),'_cats'); // missing previously synced category ID is explicitly rechecked
 });

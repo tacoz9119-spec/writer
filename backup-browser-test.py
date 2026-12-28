@@ -36,7 +36,7 @@ window.__test={ready:()=>IDB.db&&S.templates&&Store.authKnown,snapshot:backupWor
 """
 elif APP=='writer':
     hook="""
-window.__test={ready:()=>idb&&S&&openedId,snapshot:()=>S.docs.filter(d=>!d.sample),cats:()=>S.cats,importFile:restoreBackup,exportFile:saveBackup,image:k=>idbGet('imgs',k),history:()=>BAK.allHistory(histOpen),
+window.__test={ready:()=>idb&&S,snapshot:()=>S.docs.filter(d=>!d.sample),cats:()=>S.cats,importFile:restoreBackup,exportFile:saveBackup,image:k=>idbGet('imgs',k),history:()=>BAK.allHistory(histOpen),
   seed:async(color)=>{const d={...blankDoc(S.cats[0].id,'g'),id:'doc-image-fixture',title:'synthetic',html:figHTML('image-fixture','synthetic'),dirty:false,sample:false};S.docs.push(d);try{await putDoc(d)}catch(e){throw Error('fixture document: '+e.message)}if(color){try{await BAK.write(idb,['imgs'],t=>t.objectStore('imgs').add(window.__fixtureBlob,'image-fixture'))}catch(e){throw Error('fixture image: '+e.message)}}await openDoc(d.id);},
   seedStyle:async({html,historyHtml})=>{const d={...blankDoc(S.cats[0].id,'g'),id:'doc-style-fixture',title:'Style fixture',html,dirty:false,sample:false};S.docs.push(d);await putDoc(d);await htx('readwrite',st=>st.add({doc:d.id,at:Date.now(),why:'synthetic',title:d.title,html:historyHtml,chars:1,h:'synthetic-history'}));},
   addNew:async f=>{ed.focus();const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);saved=r.cloneRange();await addImage(f);await doSave();const fig=[...ed.querySelectorAll('figure.im')].at(-1);if(!fig)throw Error('No inserted figure');let b=await idbGet('imgs',fig.dataset.img);return {id:fig.dataset.img,size:b.size,type:b.type}}
@@ -190,3 +190,4 @@ with sync_playwright() as p:
     if browser:browser.close()
     for profile in profiles:profile.cleanup()
 server.shutdown()
+

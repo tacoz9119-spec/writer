@@ -52,7 +52,7 @@ Object.assign(T,{
 elif APP=='writer':
     hook="""
 Object.assign(T,{
- ready:()=>idb&&S&&openedId,
+ ready:()=>idb&&S,
  seed:async(id,title='fixture')=>vaultRestore({id,title,cat:S.cats[0].id,mode:'n',html:'<p><span class="cm" data-c="comment1">initial</span></p>',comments:{comment1:{t:'note'}},memos:[{id:'memo1',t:'memo'}]},id),
  edit:async(id)=>{await vaultFlush();const r={...S.docs.find(d=>d.id===id),html:'<p><span class="cm" data-c="comment1">LATEST</span></p>',updatedAt:now(),dirty:true};await putDoc(r);setRec(r);openedId=null;showDoc(r.id)},
  row:(id,why)=>histRow(S.docs.find(d=>d.id===id),why),get:id=>S.docs.some(d=>d.id===id)?vaultBody(S.docs.find(d=>d.id===id)):null,active:id=>S.docs.some(d=>d.id===id&&!d.deleted),
@@ -221,3 +221,4 @@ with sync_playwright() as p:
     c.close();browser.close()
 
     print(APP,'history & trash OK')
+

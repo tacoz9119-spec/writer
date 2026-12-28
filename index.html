@@ -118,8 +118,22 @@ html.touch .lgbox input{font-size:16px}
 .cards{display:flex;flex-direction:column}
 .card{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--pillh);border-radius:0;background:transparent;padding:8px 6px;color:inherit}   /* カードをやめ、区切り線のある一覧に */
 .card:hover{background:var(--pill)}
-#cards .card{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#cards.list-sorting .card{transition:transform .15s ease}
+#cards .card{cursor:pointer}
+.catbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#editTags{flex:none}
+.card .tagline{display:block;margin-top:3px;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.manage-rows{display:flex;flex-direction:column;gap:8px}
+.manage-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}
+.manage-row>span{overflow-wrap:anywhere;min-width:0}
+.manage-row .manage-actions{flex:none;display:flex;gap:12px}
+.manage-row button,.manage-rows>button{border:0;background:transparent;font:inherit;color:inherit;padding:4px 0;cursor:pointer}
+.manage-row button.danger{color:var(--danger)}
+.tag-choice{display:flex;gap:10px;align-items:center;padding:7px 0}
+.tag-choice input{width:auto;flex:none}
+#ed[contenteditable=false],#titleEd[contenteditable=false]{cursor:default}
+body.no-manuscript #page{visibility:hidden}
+body.no-manuscript #cmts{visibility:hidden}
+body.no-manuscript #bar :is(#heads,#mG,#mN,#bUndo,#bRedo,#bBold,#bStrike,#bUl,#bOl,#bQuote,#bLink,#bHr,#bTable,#bImg,#bCmt){pointer-events:none;opacity:.45}
 #cards .card.list-dragging{cursor:grabbing;transition:none;position:relative;z-index:2;background:var(--paper);border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.12),0 8px 20px rgba(0,0,0,.14)}
 
 .card.cur{background:var(--pill);border-radius:4px;border-bottom-color:transparent}
@@ -804,10 +818,10 @@ function createWritingSettingsMenu(o){
     <div class="pane" id="pDocs">
       <div class="hrow">
         <button class="catbtn" id="catBtn" type="button" aria-haspopup="menu"><span id="catName"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button class="add" id="bNew" type="button">＋新規</button>
+        <button class="add" id="editTags" type="button" hidden>タグを編集</button>
       </div>
-      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="q" type="search" placeholder="このカテゴリを検索" aria-label="このカテゴリの原稿を検索" autocomplete="off"></label>
-      <div class="meta"><span id="listCap">最近書いた原稿</span><span id="listN"></span></div>
+      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="q" type="search" placeholder="原稿を検索" aria-label="原稿を検索" autocomplete="off"></label>
+      <div class="meta"><span id="listCap">原稿一覧</span><span id="listN"></span></div>
       <div class="cards" id="cards"></div>
       <button class="lnk" id="bAll" type="button"></button>
     </div>
@@ -819,10 +833,10 @@ function createWritingSettingsMenu(o){
       <div class="bsec" id="bsMemos"></div>
     </div>
     <div class="pane" id="pLint" hidden>
+      <div class="hrow"><button class="catbtn" id="ruleSetBtn" type="button" aria-haspopup="menu"><span id="ruleSetName">適用しない</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
       <div class="proof-summary" id="lintCap">指摘事項はありません</div>
       <div id="lints"></div>
       <div class="bsec" id="bsRules"></div>
-      <div class="bsec" id="bsNot"></div>
     </div>
     <div class="pane" id="pFind" hidden>
       <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="fq" type="search" placeholder="この原稿を検索" aria-label="この原稿の中を検索" autocomplete="off" enterkeyhint="search"></label>
@@ -1406,7 +1420,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.25';
+const VERSION='1.42.0';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1502,6 +1516,43 @@ function touch(d){if(!d)return;d.updatedAt=Math.max(now(),(d.updatedAt||0)+1);d.
 function touchCats(){catsMeta.updatedAt=Math.max(now(),(catsMeta.updatedAt||0)+1);catsMeta.dirty=true;catsMeta._touch=++touchSeq;localPending=true}
 function touchBoard(s){if(s==='r'||s==='n')touchCats();else touch(doc())}
 const live=()=>S.docs.filter(d=>!d.deleted);
+/* 原稿管理 v1: existing category IDs remain as legacy references only.
+   No document body or timestamps are rewritten on migration. The existing _cats
+   sync envelope transports the independent definitions and explicit associations.
+   Legacy clients preserve extra fields in category records and cannot strip
+   associations by editing a document. */
+const UNCLASSIFIED='writer-unclassified-v1',LINKS='writer-links-v1';
+const isLinks=c=>c?.kind==='links';
+const legacy=c=>c&&!c.kind;
+const tagName=c=>c?.tagName??(legacy(c)&&['G_Doc','note'].includes(c.name)?c.name+'（旧カテゴリ）':c?.name);
+const setName=c=>c?.setName??c?.name;
+const isTag=c=>!!c&&!c.tagDeleted&&(c.kind==='tag'||legacy(c)&&!(c.name==='未分類'&&c.tagName===undefined));
+const isRuleSet=c=>!!c&&!c.setDeleted&&(c.kind==='rules'||legacy(c)&&(c.setName!==undefined||(c.rules||[]).length||(c.notation||[]).length));
+const tags=(list=S.cats)=>list.filter(isTag);
+const ruleSets=(list=S.cats)=>list.filter(isRuleSet);
+const tagBy=(id,list=S.cats)=>list.find(c=>c.id===id&&isTag(c));
+const setBy=(id,list=S.cats)=>list.find(c=>c.id===id&&isRuleSet(c));
+function explicitLink(id,list=S.cats){return list.find(isLinks)?.links?.find(x=>x.id===id)}
+function rawLink(d,list=S.cats){
+  if(!d)return {tags:[],ruleSet:''};
+  const l=explicitLink(d.id,list);if(l)return {tags:l.tags.slice(),ruleSet:l.ruleSet};
+  const c=list.find(x=>x.id===d.cat);
+  return {tags:isTag(c)?[c.id]:[],ruleSet:isRuleSet(c)?c.id:''};
+}
+function docTags(d,list=S.cats){return rawLink(d,list).tags.filter(id=>tagBy(id,list))}
+function docRuleSet(d,list=S.cats){return setBy(rawLink(d,list).ruleSet,list)||null}
+function withLinks(list,updates){
+  if(!updates.length)return list;
+  const old=list.find(isLinks),by=new Map((old?.links||[]).map(x=>[x.id,x]));
+  for(const x of updates)by.set(x.id,{id:x.id,tags:[...new Set(x.tags)],ruleSet:x.ruleSet||''});
+  const next={...(old||{id:LINKS,kind:'links',name:'原稿管理情報',mode:'g',rules:[],notation:[]}),links:[...by.values()]};
+  return old?list.map(c=>c===old?next:c):[...list,next];
+}
+function setLink(d,next){
+  if(!d||ownerLocked())return;
+  S.cats=withLinks(S.cats,[{id:d.id,...next}]);touchCats();save();
+}
+function archiveLink(d,list=S.cats){return {...d,management:rawLink(d,list)}}
 const catOf=d=>S.cats.some(c=>c.id===d.cat)?d.cat:S.cats[0].id;
 const cat=()=>S.cats.find(c=>c.id===S.curCat)||S.cats[0];
 const doc=()=>S.docs.find(d=>d.id===S.cur&&!d.deleted);
@@ -1720,7 +1771,7 @@ const recIdx=id=>S.docs.findIndex(d=>d.id===id);
 function setRec(r){const i=recIdx(r.id);if(i>=0)S.docs[i]=r;else S.docs.push(r);textCache.delete(r.id)}
 async function putLocal(r){await putDoc(r);setRec(r)}
 async function removeLocal(id){await delDocRec(id);const i=recIdx(id);if(i>=0)S.docs.splice(i,1);textCache.delete(id);sentParts.delete(id)}
-function nextDocAfterLoss(){openedId=null;const next=categoryDocs(S.curCat)[0]||live().sort(byNew)[0];if(next)showDoc(next.id);else{const d=blankDoc(S.cats[0].id);touch(d);S.docs.push(d);showDoc(d.id)}}
+function nextDocAfterLoss(){openedId=null;showDoc(live().sort(byNew)[0]?.id||null)}
 function parentOf(d,parts,ver){return{title:d.title||'',cat:d.cat||DEF_CAT,mode:d.mode||'g',memos:JSON.stringify(d.memos||[]),comments:JSON.stringify(d.comments||{}),created:d.created||ver,parts:Object.keys(parts).length,updatedAt:ver,deleted:false,device:DEVICE()}}
 function comparable(d){const x=vaultBody(d);delete x.id;delete x.updatedAt;return x}
 function cloudRecord(id,r){
@@ -1736,7 +1787,7 @@ async function copyConflict(d,r){
  const fp=await AS.hash([comparable(d),r?.fp||'absent']);let id=await BAK.alias('Writer','sync-conflict',d.id,fp);
  const copy={...d,id,title:(d.title||'無題')+'（競合版）',remoteAt:0,rparts:0,dirty:true,deleted:false,sample:false,updatedAt:now()};delete copy.syncFP;delete copy.syncPending;delete copy.deleteFingerprint;
  const existing=S.docs[recIdx(id)];if(existing){if(AS.equal(comparable(existing),comparable(copy)))return;copy.id=uid()}
- await putLocal(copy);schedulePush(1000);toast('競合版を保存しました。元の原稿も残します。');
+ await putManagedDoc(copy,explicitLink(d.id));schedulePush(1000);toast('競合版を保存しました。元の原稿も残します。');
 }
 async function applyRemoteInner(id,r,s){
  checkSession(s);await requireSaved();checkSession(s);
@@ -1748,27 +1799,27 @@ async function applyRemoteInner(id,r,s){
   if(d){await histSave(d,'remote');checkSession(s);if(d.dirty)await copyConflict(d,r);checkSession(s);histWarnCut(d,full)}
   await putLocal(full);remember(id,r);checkSession(s);
   if(id===S.cur){const st=mainEl.scrollTop;openedId=null;showDoc(id);mainEl.scrollTop=st}
-  else{const cr=doc();if(cr?.sample&&!localPending){await removeLocal(cr.id);openedId=null;showDoc(id)}else renderCards()}
+  else{const cr=doc();if(cr?.sample&&!localPending){await removeLocal(cr.id);openedId=null;showDoc(id)}else if(!cr)showDoc(id);else renderCards()}
   return;
  }
  if(!d||d.sample||d.deleted||(!r&&!d.remoteAt&&!d.syncFP))return;
- await V.stageDelete(histRow(d,'deleted'),vaultBody(d),true);checkSession(s);if(d.dirty)await copyConflict(d,r);checkSession(s);await removeLocal(id);checkSession(s);
+ await V.stageDelete(histRow(d,'deleted'),archiveBody(d),true);checkSession(s);if(d.dirty)await copyConflict(d,r);checkSession(s);await removeLocal(id);checkSession(s);
  if(id===S.cur)nextDocAfterLoss();else renderCards();toast('別の端末で削除された原稿をゴミ箱に移しました');
 }
-function catList(r){if(!r||r.parent.deleted||!Number.isSafeInteger(r.parent.updatedAt))AS.fail('カテゴリ同期データが不正です。');const list=BAK.unique(BAK.parse(r.parent.cats||'[]'),'カテゴリ').map(backupCat);if(!list.length)AS.fail('カテゴリ同期データが空です。');return list}
+function catList(r){if(!r||r.parent.deleted||!Number.isSafeInteger(r.parent.updatedAt))AS.fail('タグ・ルールセットの同期データが不正です。');const list=BAK.unique(BAK.parse(r.parent.cats||'[]'),'カテゴリ').map(backupCat);if(!list.length)AS.fail('タグ・ルールセットの同期データが空です。');return list}
 function normalizeCats(list){return list.map(backupCat)}
 async function publishCats(list,meta){await writeCats(list,meta);S.cats=list;catsMeta=meta;if(!S.cats.some(c=>c.id===S.curCat))S.curCat=S.cats[0].id;renderAllSide()}
 async function applyCats(r,s){
  checkSession(s);await requireSaved();checkSession(s);
  // A formerly confirmed category record must not disappear silently.
  // Preserve the local categories/rules and any conflict until it can be read again.
- if(!r){if(catsMeta.remoteAt||catsMeta.syncFP||catsMeta.conflict)AS.fail('カテゴリの同期先を確認できません。','unavailable');return}
+ if(!r){if(catsMeta.remoteAt||catsMeta.syncFP||catsMeta.conflict)AS.fail('タグ・ルールセットの同期先を確認できません。','unavailable');return}
  const list=catList(r),same=AS.equal(normalizeCats(S.cats),list);
  if(same||AS.confirmed(r,catsMeta)){const meta={...catsMeta,remoteAt:r.parent.updatedAt,syncFP:r.fp,dirty:!same};delete meta.syncPending;delete meta.conflict;await publishCats(S.cats,meta);return}
  if(catsMeta.syncFP===r.fp)return;
- if(catsMeta.dirty){
+ if(catsMeta.dirty||S.cats.some(c=>(c.kind||isTag(c)||isRuleSet(c))&&!list.some(x=>x.id===c.id))){
   const conflict={remote:list,fp:r.fp,remoteAt:r.parent.updatedAt};
-  await publishCats(S.cats,{...catsMeta,conflict});toast('カテゴリ・表記ルールに競合があります。「設定」から確認してください。');return;
+  await publishCats(S.cats,{...catsMeta,conflict});toast('タグ・ルールセットに競合があります。「設定」から確認してください。');return;
  }
  await publishCats(list,{updatedAt:r.parent.updatedAt,remoteAt:r.parent.updatedAt,dirty:false,syncFP:r.fp});
 }
@@ -1779,13 +1830,13 @@ async function resolveCats(useLocal){
   const list=primary.concat(secondary.filter(x=>!primary.some(y=>y.id===x.id)));
   // Keep both complete versions in an ordinary Writer record; do not lose rules
   // or memo data when choosing which version of a shared category ID to use.
-  const archive={...blankDoc(list[0].id,'g'),title:'カテゴリ・表記ルール（競合記録）',html:'<p>'+esc(JSON.stringify({local,remote},null,2)).replace(/\n/g,'<br>')+'</p>'};
+  const archive={...blankDoc(UNCLASSIFIED,'g'),title:'タグ・ルールセット（競合記録）',html:'<p>'+esc(JSON.stringify({local,remote},null,2)).replace(/\n/g,'<br>')+'</p>'};
   await putLocal(archive);
   const meta={updatedAt:now(),remoteAt:c.remoteAt,syncFP:c.fp,dirty:!AS.equal(list,remote)};
-  await publishCats(list,meta);schedulePush(500);toast('カテゴリを確定しました。両方の版は競合記録に残しました。');
+  await publishCats(list,meta);schedulePush(500);toast('タグ・ルールセットを確定しました。両方の版は競合記録に残しました。');
  })}catch(e){V.err(e)}
 }
-function catConflictDlg(){const c=catsMeta.conflict;if(!c)return;const dlg=dialog({title:'カテゴリ・表記ルールの競合',cancel:false,body:'<p>どちらの版を優先するか選んでください。両方の内容は原稿として残します。</p><p>端末：'+esc(S.cats.map(x=>x.name).join('、'))+'</p><p>クラウド：'+esc(c.remote.map(x=>x.name).join('、'))+'</p><div class="dact"><button id="syLocal">端末の版を使う</button><button id="syRemote">クラウドの版を使う</button></div>'});dlg.el.querySelector('#syLocal').onclick=()=>{dlg.close();resolveCats(true)};dlg.el.querySelector('#syRemote').onclick=()=>{dlg.close();resolveCats(false)}}
+function catConflictDlg(){const c=catsMeta.conflict;if(!c)return;const dlg=dialog({title:'タグ・ルールセットの競合',cancel:false,body:'<p>どちらの版を優先するか選んでください。両方の内容は原稿として残します。</p><p>端末：'+esc(S.cats.filter(x=>!isLinks(x)).map(x=>x.name).join('、'))+'</p><p>クラウド：'+esc(c.remote.filter(x=>!isLinks(x)).map(x=>x.name).join('、'))+'</p><div class="dact"><button id="syLocal">端末の版を使う</button><button id="syRemote">クラウドの版を使う</button></div>'});dlg.el.querySelector('#syLocal').onclick=()=>{dlg.close();resolveCats(true)};dlg.el.querySelector('#syRemote').onclick=()=>{dlg.close();resolveCats(false)}}
 async function syncRemote(id,s=session()){
  while(V.busy||BAK.runLocked.busy||pushing||remoteWorking){AS.valid(s);await new Promise(r=>setTimeout(r,100))}
  AS.valid(s);remoteWorking=true;updateSave();
@@ -1798,14 +1849,14 @@ async function pushCats(){
  await V.lock(async()=>{
   await requireSaved();AS.valid(s);if(!catsMeta.dirty||catsMeta.conflict)return;
   if(before){const list=catList(before);if(AS.confirmed(before,catsMeta)||AS.equal(normalizeCats(S.cats),list)){await applyCats(before,s);return}}
-  if(!AS.baseMatches(before,catsMeta)){if(before)await applyCats(before,s);else AS.fail('カテゴリの同期先を確認できません。');return}
+  if(!AS.baseMatches(before,catsMeta)){if(before)await applyCats(before,s);else AS.fail('タグ・ルールセットの同期先を確認できません。');return}
   const ver=Math.max(now(),catsMeta.updatedAt||0,(before?.parent.updatedAt||0)+1);
   target=await AS.target({cats:JSON.stringify(S.cats),updatedAt:ver,device:DEVICE()});
   await publishCats(S.cats,{...catsMeta,syncPending:{op:target.parent.syncOp,fp:target.fp}});
  },{allowSync:true});
  if(!target)return;
- if(!await AS.commit(s,'_cats',null,before,target))AS.fail('カテゴリが変更されました。再確認します。','conflict');
- const after=await AS.read(s,'_cats',null);AS.valid(s);if(after?.fp!==target.fp)AS.fail('カテゴリの同期結果を再確認します。','retry');
+ if(!await AS.commit(s,'_cats',null,before,target))AS.fail('タグ・ルールセットが変更されました。再確認します。','conflict');
+ const after=await AS.read(s,'_cats',null);AS.valid(s);if(after?.fp!==target.fp)AS.fail('タグ・ルールセットの同期結果を再確認します。','retry');
  await V.lock(()=>applyCats(after,s),{allowSync:true});
 }
 async function pushOne(d){
@@ -1969,7 +2020,7 @@ function updateSave(){
   else if(mode==='local'){s='端末に保存済み（同期なし）';k='off'}
   else if(mode==='signedout'){s='端末に保存済み・未ログイン';k='off'}
   else if(mode==='offline'){s=waiting?'端末に保存済み・同期待ち（オフライン）':'端末に保存済み（オフライン）';k='off'}
-  else if(catsMeta.conflict){s='カテゴリ・表記ルールの競合を確認してください';k='err'}
+  else if(catsMeta.conflict){s='タグ・ルールセットの競合を確認してください';k='err'}
   else if(saveErr||remoteListenError||remoteErrors.size){s='同期に失敗（再試行します）';k='err'}
   else if(pushing||remotePending||remoteWorking){s='同期中…';k='busy'}
   else if(!remoteReady){s='最新の版を確認中…';k='busy'}
@@ -1996,7 +2047,7 @@ const histOf=id=>htx('readonly',s=>s.index('doc').getAll(id)).then(a=>(a||[]).so
 function histHash(r){const s=(r.title||'')+'\u0001'+(r.html||'');let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+':'+s.length}
 const htmlChars=h=>{const x=document.createElement('div');x.innerHTML=h||'';return bodyText(x).replace(/[\r\n]/g,'').length};
 function histMark(){hLastAt=now();hLastVer=editVersion}
-function histRow(r,why){return {...BAK.strip(vaultBody(r),['id','updatedAt']),doc:r.id,at:now(),why,dev:DEVICE(),chars:htmlChars(r.html)}}
+function histRow(r,why){return {...BAK.strip(archiveBody(r),['id','updatedAt']),doc:r.id,at:now(),why,dev:DEVICE(),chars:htmlChars(r.html)}}
 async function histSave(r,why){
  if(ownerLocked()){if(['remote','before','deleted','removed'].includes(why))throw Error('端末データの所有者を確認できません。');return}
  if(!r||!r.id||r.sample)return;
@@ -2035,7 +2086,7 @@ function syncDlg(){
   const shape=settingsAuthShape();let body;
   if(shape==='none')body='<p class="cm-note">同期未設定のため、この端末にのみ保存されます。</p>';
   else if(shape==='wait')body='<p class="cm-note">ログイン状態を確認中…</p>';
-  else if(shape==='in')body='<div id="settings-active" hidden><div class="cm-box"><div class="cm-row"><span class="cm-label" id="settings-email"></span><span class="cm-value" id="settings-status" role="status"></span></div>\n<div class="cm-row"><span class="cm-label">最終同期確認（端末）</span><span class="cm-value" id="settings-last"></span></div>\n<div class="cm-row" hidden><span class="cm-label">送信未確認</span><span class="cm-value" id="settings-pending"></span></div>\n<div class="cm-row" hidden><span class="cm-label">受信エラー</span><span class="cm-value" id="settings-receive"></span></div><button type="button" class="cm-row" id="settings-now">今すぐ同期</button><button type="button" class="cm-row cm-danger" id="settings-logout">ログアウト</button></div><p class="cm-note" id="settings-scope">同期対象：原稿・カテゴリ・表記ルール・画像の参照情報<br>端末のみ：画像ファイル・履歴・ゴミ箱</p><button type="button" class="cm-row" id="settings-conflict" hidden>カテゴリ・表記ルールの競合を確認</button></div>';
+  else if(shape==='in')body='<div id="settings-active" hidden><div class="cm-box"><div class="cm-row"><span class="cm-label" id="settings-email"></span><span class="cm-value" id="settings-status" role="status"></span></div>\n<div class="cm-row"><span class="cm-label">最終同期確認（端末）</span><span class="cm-value" id="settings-last"></span></div>\n<div class="cm-row" hidden><span class="cm-label">送信未確認</span><span class="cm-value" id="settings-pending"></span></div>\n<div class="cm-row" hidden><span class="cm-label">受信エラー</span><span class="cm-value" id="settings-receive"></span></div><button type="button" class="cm-row" id="settings-now">今すぐ同期</button><button type="button" class="cm-row cm-danger" id="settings-logout">ログアウト</button></div><p class="cm-note" id="settings-scope">同期対象：原稿・タグ・ルールセット・画像の参照情報<br>端末のみ：画像ファイル・履歴・ゴミ箱</p><button type="button" class="cm-row" id="settings-conflict" hidden>タグ・ルールセットの競合を確認</button></div>';
   else body=''+
     '<div class="lgbox"><input id="syMail" type="email" inputmode="email" placeholder="メールアドレス" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="メールアドレス">'+
     '<div class="lgrow"><input id="syPass" type="password" placeholder="パスワード" autocomplete="current-password" aria-label="パスワード"><button id="syGo" type="button" class="off" aria-label="ログイン" title="ログイン">'+ARROW+'</button></div></div>'+
@@ -2177,7 +2228,7 @@ function renderHeads(){
   $('#mG').setAttribute('aria-pressed',m==='g');$('#mN').setAttribute('aria-pressed',m==='n');
   $('#bTable').hidden=m==='n';   /* noteは表を使えないため、noteモードでは表を入れられないようにする */
   $('#heads').innerHTML=HEADS[m].map(([l,t])=>'<button class="tab" type="button" data-h="'+t+'" aria-pressed="false">'+l+'</button>').join('');
-  $('#heads').querySelectorAll('button').forEach(b=>{b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>setHeading(b.dataset.h))});
+  $('#heads').querySelectorAll('button').forEach(b=>{b.disabled=!doc();b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>setHeading(b.dataset.h))});
   updActive();
 }
 function setHeading(tag){
@@ -2635,44 +2686,23 @@ function installListReorder(list,selector,allowed,onMove){
 /* ---------- 原稿の一覧 ---------- */
 const textCache=new Map();
 function docText(d){if(d.id===S.cur)return bodyText(ed);let t=textCache.get(d.id);if(t==null){const x=document.createElement('div');x.innerHTML=d.html||'';t=bodyText(x);textCache.set(d.id,t)}return t}
-/* 初回の並べ替えまでは従来の更新順。以降は保存した並び順を維持し、新しい原稿を先頭に置く。 */
+/* Retain former manual order data in the legacy envelope; it is no longer used for display. */
 function cleanDocOrder(value){return Array.isArray(value)?[...new Set(value.filter(id=>typeof id==='string'&&id.length>0))]:null}
-function orderedDocs(c,list){
-  const saved=cleanDocOrder(c?.docOrder);
-  if(!saved)return list.slice().sort(byNew);
-  const rank=new Map(saved.map((id,i)=>[id,i]));
-  return list.slice().sort((a,b)=>{
-    const x=rank.get(a.id),y=rank.get(b.id);
-    if(x===undefined&&y===undefined)return (b.created||0)-(a.created||0)||a.id.localeCompare(b.id);
-    if(x===undefined)return -1;if(y===undefined)return 1;return x-y;
-  });
+let showAll=false,filterMode='',filterTags=new Set(),titleSort=false;
+function filteredDocs(){
+  const active=[...filterTags].filter(id=>tagBy(id));
+  return live().filter(d=>(!filterMode||(d.mode||'g')===filterMode)&&active.every(id=>docTags(d).includes(id)))
+    .sort(titleSort?(a,b)=>(a.title||'').localeCompare(b.title||'','ja')||byNew(a,b):byNew);
 }
-function reorderVisibleDocs(c,list,visible,from,to){
-  if(from<0||to<0||from>=visible.length||to>=visible.length||from===to||new Set(visible).size!==visible.length)return null;
-  const liveIds=orderedDocs(c,list).map(d=>d.id),liveSet=new Set(liveIds);
-  if(visible.some(id=>!liveSet.has(id)))return null;
-  const saved=cleanDocOrder(c.docOrder),ranked=new Set(saved||[]);
-  // Preserve invisible (search results, the next 20, or not yet downloaded) IDs and their slots.
-  const base=saved?[...liveIds.filter(id=>!ranked.has(id)),...saved]:liveIds;
-  const selected=new Set(visible),moving=visible.slice();
-  if(base.filter(id=>selected.has(id)).some((id,j)=>id!==visible[j]))return null;
-  moving.splice(to,0,moving.splice(from,1)[0]);
-  let i=0;return base.map(id=>selected.has(id)?moving[i++]:id);
+function filterDocs(chg){chg();showAll=false;renderCards()}
+function filterCaption(){
+  const names=[...(filterMode?[filterMode==='n'?'note':'G_Doc']:[]),...[...filterTags].map(id=>tagBy(id)).filter(Boolean).map(tagName)];
+  return names.join('・')||'すべての原稿';
 }
-function categoryDocs(cid){return orderedDocs(S.cats.find(c=>c.id===cid),live().filter(d=>catOf(d)===cid))}
-function canReorderDocs(){return !!S&&!ownerLocked()}
-function moveDocOrder(from,to,rows){
-  if(!canReorderDocs())return false;
-  const c=cat(),next=reorderVisibleDocs(c,live().filter(d=>catOf(d)===c.id),rows.map(r=>r.dataset.id),from,to);
-  if(!next)return false;
-  c.docOrder=next;touchCats();save();renderCards();return true;
-}
-let showAll=false;
 function renderCards(){
-  const c=cat();$('#catName').textContent=c.name;
+  $('#catName').textContent=filterCaption();$('#editTags').hidden=!doc();
   const q=$('#q').value.trim().toLowerCase();
-  let list=categoryDocs(c.id);
-  const d0=doc();if(d0&&d0.cat===c.id){d0._t=titleEd.textContent.trim()}
+  let list=filteredDocs();
   const total=list.length;let html='';
   if(q){
     const hits=[];
@@ -2682,41 +2712,37 @@ function renderCards(){
     $('#bAll').hidden=true;
   }else{
     const shown=showAll?list:list.slice(0,20);
-    $('#listCap').textContent=showAll?'すべての原稿':c.docOrder?'原稿一覧':'最近書いた原稿';$('#listN').textContent=showAll?total+'件':(Math.min(20,total)+'件を表示');
-    html=shown.map(d=>{const ti=(d.id===S.cur?titleEd.textContent:d.title)||'';return card(d,ti,esc(docText(d).slice(0,60)))}).join('')||'<div class="empty">まだ原稿がありません。「＋新規」で作ります。</div>';
-    $('#bAll').hidden=total<=20;$('#bAll').textContent=showAll?(c.docOrder?'先頭の20件だけを表示':'最近の20件だけを表示'):'すべての原稿を表示（'+total+'件）';
+    $('#listCap').textContent='原稿一覧';$('#listN').textContent=showAll?total+'件':(Math.min(20,total)+'件を表示');
+    html=shown.map(d=>{const ti=(d.id===S.cur?titleEd.textContent:d.title)||'';return card(d,ti,esc(docText(d).slice(0,60)))}).join('')||'<div class="empty">'+(live().length?'該当する原稿がありません。':'まだ原稿がありません。')+'</div>';
+    $('#bAll').hidden=total<=20;$('#bAll').textContent=showAll?'先頭の20件だけを表示':'すべての原稿を表示（'+total+'件）';
   }
   $('#cards').innerHTML=html;
 }
-function card(d,ti,sn){return '<button class="card'+(d.id===S.cur?' cur':'')+'" type="button" aria-keyshortcuts="ArrowUp ArrowDown" data-id="'+d.id+'"><span class="t"><b>'+esc(ti.trim()||'（タイトルなし）')+'</b><span>'+md(d.updatedAt||d.created)+'</span></span><span class="s">'+(sn||'&nbsp;')+'</span></button>'}
-installListReorder($('#cards'),'.card',canReorderDocs,moveDocOrder);
+function card(d,ti,sn){const label=[d.mode==='n'?'note':'G_Doc',...docTags(d).map(id=>tagName(tagBy(id)))].join(' · ');return '<button class="card'+(d.id===S.cur?' cur':'')+'" type="button" data-id="'+d.id+'"><span class="t"><b>'+esc(ti.trim()||'（タイトルなし）')+'</b><span>'+md(d.updatedAt||d.created)+'</span></span><span class="s">'+(sn||'&nbsp;')+'</span><span class="tagline">'+esc(label)+'</span></button>'}
 $('#cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)openDoc(b.dataset.id)});
 $('#cards').addEventListener('contextmenu',e=>{const b=e.target.closest('.card');if(!b)return;e.preventDefault();
-  openMenu({x:e.clientX,y:e.clientY},[{t:'削除',danger:true,on:()=>delDlg(b.dataset.id)}])});
+  openMenu({x:e.clientX,y:e.clientY},[{t:'タグを編集',on:()=>editTags(S.docs.find(d=>d.id===b.dataset.id))},{sep:1},{t:'削除',danger:true,on:()=>delDlg(b.dataset.id)}])});
 $('#q').addEventListener('input',renderCards);
 $('#bAll').addEventListener('click',()=>{showAll=!showAll;renderCards()});
-$('#bNew').addEventListener('click',newDoc);
+$('#editTags').addEventListener('click',()=>editTags(doc()));
 
 async function openDoc(id,focusTitle){try{await requireSaved()}catch(e){toast(e.message);return}showDoc(id,focusTitle)}
 function showDoc(id,focusTitle){
-  S.cur=id;const d=doc();if(!d)return;
-  S.curCat=catOf(d);
-  titleEd.textContent=d.title||'';ed.innerHTML=d.html||'<p><br></p>';openedId=id;
+  S.cur=id;const d=doc();bAdding=null;bEdit=null;editingSet=null;
+  document.body.classList.toggle('no-manuscript',!d);
+  titleEd.contentEditable=ed.contentEditable=d?'true':'false';
+  for(const b of document.querySelectorAll('#bar :is(#mG,#mN,#bBold,#bStrike,#bUl,#bOl,#bQuote,#bLink,#bHr,#bTable,#bImg,#bCmt)'))b.disabled=!d;
+  titleEd.textContent=d?.title||'';ed.innerHTML=d?.html||'<p><br></p>';openedId=d?.id||null;
   hydrate();U=[];R=[];burst=false;updUR();
   renderHeads();updStats();renderAllSide();renderComments();
   mainEl.scrollTop=0;if(!ownerLocked())save();
-  histSave(d,'open');histMark();
-  if(focusTitle)titleEd.focus();
+  if(d){histSave(d,'open');histMark();if(focusTitle)titleEd.focus()}
 }
 async function newDoc(){
-  try{await requireSaved()}catch(e){toast(e.message);return}const c=cat();
-  const d=blankDoc(c.id,c.mode);touch(d);
-  S.docs.push(d);$('#q').value='';showDoc(d.id,true);
-}
-async function dupDoc(){
-  try{await requireSaved()}catch(e){toast(e.message);return}const o=doc();if(!o)return;
-  const d=JSON.parse(JSON.stringify(o));Object.assign(d,{id:uid(),title:(o.title||'')+'（コピー）',created:now(),remoteAt:0,rparts:0,deleted:false});delete d.syncFP;delete d.syncPending;touch(d);
-  S.docs.push(d);showDoc(d.id);toast('原稿を複製しました');
+  if(ownerLocked())return;
+  try{await requireSaved()}catch(e){toast(e.message);return}
+  const d=blankDoc(UNCLASSIFIED,doc()?.mode||'g');touch(d);
+  S.docs.push(d);filterMode='';filterTags.clear();showAll=false;$('#q').value='';showDoc(d.id,true);
 }
 /* 削除の確認：id を渡すと、開いていない原稿も削除できる（原稿パネルのカードの右クリックから） */
 function delDlg(id){
@@ -2731,7 +2757,7 @@ function delDlg(id){
 async function delDoc(id){
  try{await V.lock(async()=>{
   await vaultFlush();const o=id?S.docs.find(x=>x.id===id):doc();if(!o||o.deleted)return;
-  const entry=await V.stageDelete(histRow(o,'removed'),vaultBody(o),!!o.remoteAt||V.owner()!=='local');
+  const entry=await V.stageDelete(histRow(o,'removed'),archiveBody(o),!!o.remoteAt||V.owner()!=='local');
   if((o.remoteAt>0||o.syncPending)&&CFG){
    const parts=sentParts.get(o.id)||(!o.dirty?vaultParts(o.html):null);
    const tomb={...o,deleted:true,dirty:true,updatedAt:now(),deleteFingerprint:parts?await HistoryV2.expectedPairs(parts.map((x,k)=>[String(k),x])):null};
@@ -2740,37 +2766,55 @@ async function delDoc(id){
   textCache.delete(o.id);if(o.id===S.cur)nextDocAfterLoss();else renderAllSide();V.undoToast(entry)
  })}catch(e){V.err(e)}
 }
-function moveDoc(cid){const d=doc();if(!d||d.cat===cid)return;d.cat=cid;S.curCat=cid;touch(d);renderAllSide();save();toast('「'+S.cats.find(c=>c.id===cid).name+'」へ移しました')}
-async function switchCat(cid){
-  try{await requireSaved()}catch(e){toast(e.message);return}S.curCat=cid;showAll=false;$('#q').value='';
-  const list=categoryDocs(cid);
-  if(list.length)showDoc(list[0].id);else newDoc();
+/* Tags, modes and rule sets are independent. All filters are ANDed, except
+   the two fixed mode choices which are mutually exclusive. */
+$('#catBtn').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
+  {t:'すべての原稿',chk:!filterMode&&!filterTags.size,on:()=>filterDocs(()=>{filterMode='';filterTags.clear()})},
+  {t:'G_Doc',chk:filterMode==='g',on:()=>filterDocs(()=>{filterMode=filterMode==='g'?'':'g'})},
+  {t:'note',chk:filterMode==='n',on:()=>filterDocs(()=>{filterMode=filterMode==='n'?'':'n'})},
+  ...tags().map(x=>({t:tagName(x),chk:filterTags.has(x.id),on:()=>filterDocs(()=>filterTags.has(x.id)?filterTags.delete(x.id):filterTags.add(x.id))})),
+  {sep:1},{t:'並び順',sub:[{t:'更新日時順',chk:!titleSort,on:()=>filterDocs(()=>titleSort=false)},{t:'タイトル順',chk:titleSort,on:()=>filterDocs(()=>titleSort=true)}]},
+  {t:'タグを管理',on:()=>manageCatalog('tag')}
+],e.detail===0));
+function editTags(d,pending=null){
+  if(!d||d.deleted||ownerLocked())return;
+  const current=new Set(pending||docTags(d));
+  const body='<div class="manage-rows"><strong>'+esc(d.id===S.cur?titleEd.textContent.trim()||'無題':d.title||'無題')+'</strong><span class="small">'+(d.mode==='n'?'note':'G_Doc')+'（固定）</span>'+tags().map(t=>'<label class="tag-choice"><input type="checkbox" value="'+esc(t.id)+'"'+(current.has(t.id)?' checked':'')+'>'+esc(tagName(t))+'</label>').join('')+
+    '<button id="tagAddFromEdit" type="button" class="add">＋タグを追加</button></div>';
+  const dlg=dialog({title:'タグを編集',body,ok:'決定',onOk:()=>{
+    const target=S.docs.find(x=>x.id===d.id&&!x.deleted);if(!target||ownerLocked())return false;
+    const next=[...dlg.el.querySelectorAll('input:checked')].map(x=>x.value).filter(id=>tagBy(id));
+    setLink(target,{...rawLink(target),tags:next});renderCards();return true;
+  }});
+  dlg.el.querySelector('#tagAddFromEdit').onclick=()=>{const pending=[...dlg.el.querySelectorAll('input:checked')].map(x=>x.value);catalogName('tag',null,id=>editTags(d,[...pending,id]))};
 }
-
-/* カテゴリのメニュー */
-$('#catBtn').addEventListener('click',e=>{
-  const c=cat();
-  openMenu(e.currentTarget,[
-    ...S.cats.map(x=>({t:x.name,chk:x.id===c.id,on:()=>switchCat(x.id)})),
-    {sep:1},
-    {t:'カテゴリを追加',on:()=>catNameDlg(null)},
-    {t:'名前を変える',on:()=>catNameDlg(c)},
-    {t:'新しい原稿の書き出し先',sub:[{t:'G_Doc',chk:c.mode!=='n',on:()=>{c.mode='g';touchCats();save()}},{t:'note',chk:c.mode==='n',on:()=>{c.mode='n';touchCats();save()}}]},
-    {t:'カテゴリを削除',dis:S.cats.length<2,on:()=>delCat(c)}
-  ]);
-});
-function catNameDlg(c){
-  dialog({title:c?'カテゴリの名前を変える':'カテゴリを追加',body:'<input type="text" id="dCat" value="'+esc(c?c.name:'')+'" placeholder="クライアント名など" aria-label="カテゴリの名前">',ok:'決定',focus:'#dCat',
-    onOk:()=>{const v=$('#dCat').value.trim();if(!v)return false;
-      touchCats();if(c){c.name=v;renderCards();save()}else{const n={id:uid(),name:v,mode:'g',rules:[]};S.cats.push(n);switchCat(n.id)}return true}});
+function manageCatalog(kind){
+  if(ownerLocked())return;const isT=kind==='tag',label=isT?'タグ':'ルールセット',list=isT?tags():ruleSets(),name=isT?tagName:setName;
+  const body='<div class="manage-rows">'+(isT?'<div class="manage-row"><span>G_Doc</span><span class="small">固定</span></div><div class="manage-row"><span>note</span><span class="small">固定</span></div>':'')+
+   list.map(x=>'<div class="manage-row" data-record="'+esc(x.id)+'"><span>'+esc(name(x))+'</span><span class="manage-actions">'+(!isT?'<button type="button" data-catalog="edit">編集</button>':'')+'<button type="button" data-catalog="rename">名前を変更</button><button type="button" class="danger" data-catalog="delete">削除</button></span></div>').join('')+
+   '<button type="button" class="add" id="catAdd">＋追加</button></div>';
+  const dlg=dialog({title:label+'を管理',body});
+  dlg.el.querySelector('#catAdd').onclick=()=>catalogName(kind,null,()=>manageCatalog(kind));
+  dlg.el.querySelectorAll('[data-catalog]').forEach(b=>b.onclick=()=>{
+    const r=S.cats.find(x=>x.id===b.closest('[data-record]').dataset.record);if(!r)return;
+    if(b.dataset.catalog==='edit'){dlg.close();editingSet=r.id;bEdit=null;bAdding=null;renderBoard();return}
+    if(b.dataset.catalog==='rename'){catalogName(kind,r,()=>manageCatalog(kind));return}
+    if(!confirm('「'+name(r)+'」を削除しますか？ 原稿は削除しません。'))return;
+    if(ownerLocked())return;
+    if(isT){r.tagDeleted=true;filterTags.delete(r.id)}else{r.setDeleted=true;if(editingSet===r.id)editingSet=null}
+    touchCats();save();renderAllSide();manageCatalog(kind)
+  });
 }
-function delCat(c){
-  const n=live().filter(d=>catOf(d)===c.id).length;
-  if(n){toast('原稿が'+n+'件あるカテゴリは削除できません。先に原稿を移すか削除してください');return}
-  const i=S.cats.indexOf(c);S.cats.splice(i,1);touchCats();switchCat(S.cats[0].id);
-  toast('カテゴリを削除しました',()=>{S.cats.splice(i,0,c);touchCats();switchCat(c.id)});
+function catalogName(kind,r,done){
+  const isT=kind==='tag',label=isT?'タグ':'ルールセット',name=isT?tagName:setName;
+  dialog({title:r?label+'の名前を変更':label+'を追加',body:'<input type="text" id="catalogName" value="'+esc(r?name(r):'')+'" placeholder="'+label+'名" aria-label="'+label+'名">',ok:'決定',focus:'#catalogName',onOk:()=>{
+    const v=$('#catalogName').value.trim();if(!v||ownerLocked())return false;
+    if((isT&&['G_Doc','note'].includes(v))||(isT?tags():ruleSets()).some(x=>x!==r&&name(x)===v)){toast('同じ名前があります');return false}
+    let id=r?.id;if(r){const fresh=S.cats.find(x=>x.id===r.id);if(!fresh)return false;fresh[isT?'tagName':'setName']=v}
+    else {id=uid();S.cats.push({id,kind:isT?'tag':'rules',name:v,mode:'g',rules:[],notation:[]})}
+    touchCats();save();renderAllSide();setTimeout(()=>done(id),0);return true
+  }});
 }
-
 /* ---------- 見出しの一覧 ---------- */
 /* 原稿直下の見出しを木にする。節は次の同格以上の見出しまで（本文、画像、表なども含む）。
    表・引用等の内側の見出しは、そのブロックの一部として移動する。 */
@@ -2969,43 +3013,53 @@ function notForm(it){
     '<input type="text" id="nOk" placeholder="使う語（任意）" value="'+esc(it?it.ok:'')+'" aria-label="使う語"><div class="hint">Enterで'+(it?'決定':'追加')+'・Escでやめる</div></div>'
 }
 /* 直している項目：{s:'r'|'n'|'m', id} */
-let bEdit=null;
+let bEdit=null,editingSet=null,boardContext='';
+function activeSet(){return editingSet?setBy(editingSet):docRuleSet(doc())}
+function ruleItems(c=activeSet()){if(!c)return [];const out=[...(c.rules||[]).map(it=>({s:'r',it})),...(c.notation||[]).map(it=>({s:'n',it}))];const rank=new Map((c.ruleOrder||[]).map((id,i)=>[id,i]));return out.sort((a,b)=>(rank.get(a.s+':'+a.it.id)??Infinity)-(rank.get(b.s+':'+b.it.id)??Infinity))}
+function setRuleOrder(c,rows){c.ruleOrder=rows.map(({s,it})=>s+':'+it.id)}
 function editHTML(it,scope){
-  const list=boardList(scope),i=list.indexOf(it);
+  const list=scope==='m'?boardList(scope):ruleItems().map(x=>x.it),i=list.indexOf(it);
   const f=scope==='n'
     ?'<input type="text" id="eNg" placeholder="使わない語" value="'+esc(it.ng)+'" aria-label="使わない語"><input type="text" id="eOk" placeholder="使う語（任意）" value="'+esc(it.ok||'')+'" aria-label="使う語">'
-    :'<textarea id="eT" rows="1" aria-label="'+(scope==='m'?'メモを直す':'基本ルールを直す')+'" spellcheck="false">'+esc(it.t)+'</textarea>';
+    :'<textarea id="eT" rows="1" aria-label="'+(scope==='m'?'メモを直す':'執筆ルールを直す')+'" spellcheck="false">'+esc(it.t)+'</textarea>';
   return '<div class="bform bedit panel-entry'+(scope==='n'?' panel-entry-notation':'')+'" data-id="'+it.id+'" data-s="'+scope+'">'+f+'<div class="hint">Enterで決定'+(scope!=='n'?'・Shift＋Enterで改行':'')+'・Escでやめる</div>'+
     '<div class="bops"><button type="button" data-op="up"'+(i<=0?' disabled':'')+'>上へ</button><button type="button" data-op="down"'+(i>=list.length-1?' disabled':'')+'>下へ</button><button type="button" data-op="del">削除</button></div></div>';
 }
 function itemHTML(it,scope){return bEdit&&bEdit.s===scope&&bEdit.id===it.id?editHTML(it,scope):scope==='n'?notHTML(it):bitHTML(it,scope)}
-const CHEV='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
-function folded(sc){return !!(S.prefs.fold&&S.prefs.fold[sc])}
-/* 見出し：基本ルールと表記ルールは畳める */
 function bhead(sc,title,n){
-  const h=sc==='m'?'<b>'+title+'<small>'+(n?n+'件':'')+'</small></b>'
-    :'<button class="fold" type="button" data-fold="'+sc+'" aria-expanded="'+!folded(sc)+'">'+CHEV+'<b>'+title+'<small>'+(n?n+'件':'')+'</small></b></button>';
-  return '<div class="hrow panel-entry-head">'+h+'<button class="add" type="button" data-add="'+sc+'">＋追加</button></div>';
+  return '<div class="hrow panel-entry-head"><b>'+title+'<small>'+(n?n+'件':'')+'</small></b><button class="add" type="button" data-add="'+sc+'">＋追加</button></div>';
+}
+function addForm(sc){
+  if(sc==='n')return notForm(null);
+  return '<div class="bform panel-entry"><textarea rows="2" id="bIn" placeholder="'+(sc==='m'?'メモ':'執筆ルール')+'" aria-label="'+(sc==='m'?'メモを追加':'執筆ルールを追加')+'" spellcheck="false"></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>';
 }
 function bsec(scope){
-  const c=cat(),d=doc();
-  if(scope==='n'){
-    c.notation=c.notation||[];const items=c.notation;
-    return bhead('n','表記ルール',items.length)+
-      (bAdding==='n'?notForm(null):'')+(items.length&&!folded('n')?'<div class="blist">'+items.map(it=>itemHTML(it,'n')).join('')+'</div>':'');
-  }
-  const items=scope==='r'?c.rules:(d?.memos||[]);
-  const title=scope==='r'?'基本ルール':'この原稿のメモ';
-  const sc=scope==='m';
-  return bhead(scope,title,items.length)+(sc?'<div class="mscroll">':'')+
-    (bAdding===scope?'<div class="bform panel-entry"><textarea rows="2" id="bIn" placeholder="'+(sc?'メモ':'基本ルール')+'" aria-label="'+(sc?'メモを追加':'基本ルールを追加')+'" spellcheck="false"></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>':'')+
-    (scope==='r'?(items.length&&!folded('r')?'<div class="blist">'+items.map(it=>itemHTML(it,scope)).join('')+'</div>':''):items.map(it=>itemHTML(it,scope)).join(''))+(sc?'</div>':'');
+  if(scope==='m'){const d=doc();if(!d)return '';const items=d.memos||[];return bhead('m','この原稿のメモ',items.length)+'<div class="mscroll">'+(bAdding==='m'?addForm('m'):'')+items.map(it=>itemHTML(it,'m')).join('')+'</div>'}
+  const c=activeSet();if(!c)return '';
+  const items=ruleItems(c);
+  return (editingSet?'<div class="hrow"><span class="small">'+esc(setName(c))+'を編集中</span><button type="button" class="add" id="finishSetEdit">終了</button></div>':'')+
+   bhead('rules','ルール',items.length)+(['r','n'].includes(bAdding)?addForm(bAdding):'')+
+   '<div class="blist">'+items.map(({s,it})=>itemHTML(it,s)).join('')+'</div>';
 }
+function addBoardItem(sc,it){
+  const c=sc==='m'?null:activeSet(),rows=c?ruleItems(c):null;
+  boardList(sc).unshift(it);
+  if(c){c.setName??=c.name;setRuleOrder(c,[{s:sc,it},...rows])}touchBoard(sc);save();if(sc==='n')renderLint();
+}
+function selectRule(id){
+  const d=doc();if(!d||ownerLocked())return;
+  editingSet=null;bAdding=null;bEdit=null;setLink(d,{...rawLink(d),ruleSet:id});renderBoard();renderLint();
+}
+$('#ruleSetBtn').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
+ {t:'適用しない',chk:!docRuleSet(doc()),dis:!doc(),on:()=>selectRule('')},
+ ...ruleSets().map(c=>({t:setName(c),chk:docRuleSet(doc())?.id===c.id,dis:!doc(),on:()=>selectRule(c.id)})),
+ {sep:1},{t:'ルールセットを管理',on:()=>manageCatalog('rules')}
+],e.detail===0));
 function bindNotForm(box,it){
   const ng=box.querySelector('#nNg'),ok=box.querySelector('#nOk');if(!ng)return;
   ng.focus();
   const done=()=>{const a=ng.value.trim(),b=ok.value.trim();
-    if(a){const list=boardList('n');if(it){it.ng=a;it.ok=b}else list.unshift({id:uid(),ng:a,ok:b});touchCats();save();renderLint()}
+    if(a){if(it){it.ng=a;it.ok=b;touchCats();save();renderLint()}else addBoardItem('n',{id:uid(),ng:a,ok:b})}
     bAdding=null;renderBoard()};
   [ng,ok].forEach(x=>x.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;
     if(e.key==='Enter'){e.preventDefault();if(x===ng&&!ok.value&&!it){ok.focus();return}done()}
@@ -3013,11 +3067,14 @@ function bindNotForm(box,it){
 }
 function renderBoard(){
   const ms=document.querySelector('#bsMemos .mscroll'),top=ms?ms.scrollTop:0;
-  $('#bsRules').innerHTML=bsec('r');$('#bsNot').innerHTML=bsec('n');$('#bsMemos').innerHTML=bsec('m');
+  if(editingSet&&!setBy(editingSet)){editingSet=null;bAdding=null;bEdit=null}
+  const context=(doc()?.id||'')+'|'+(activeSet()?.id||'');if(context!==boardContext){boardContext=context;bAdding=null;bEdit=null}
+  $('#ruleSetName').textContent=setName(docRuleSet(doc()))||'適用しない';
+  $('#bsRules').innerHTML=bsec('r');$('#bsMemos').innerHTML=bsec('m');
   const ms2=document.querySelector('#bsMemos .mscroll');if(ms2)ms2.scrollTop=bAdding==='m'?0:top;
-  if(bAdding==='n')bindNotForm($('#bsNot'),null);
+  if(bAdding==='n'&&activeSet())bindNotForm($('#bsRules'),null);
   const i=$('#bIn');if(i){fitTA(i);i.addEventListener('input',()=>fitTA(i));i.focus();i.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;
-    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();const v=i.value.trim();if(v){boardList(bAdding).unshift({id:uid(),t:v});touchBoard(bAdding);save()}bAdding=null;renderBoard()}
+    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();const v=i.value.trim();if(v)addBoardItem(bAdding,{id:uid(),t:v});bAdding=null;renderBoard()}
     if(e.key==='Escape'){e.preventDefault();bAdding=null;renderBoard()}})}
   bindEdit();
 }
@@ -3042,20 +3099,24 @@ function bindEdit(){
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endEdit(false)}}));
 }
 function boardOp(op){
-  if(!bEdit)return;const sc=bEdit.s,list=boardList(sc),i=list.findIndex(x=>x.id===bEdit.id);if(i<0)return;const it=list[i];
-  if(op==='del'){list.splice(i,1);bEdit=null;touchS(sc);renderBoard();save();
-    toast((sc==='r'?'基本ルール':sc==='n'?'表記ルール':'メモ')+'を削除しました',()=>{list.splice(i,0,it);touchS(sc);renderBoard();save()});return}
-  const j=op==='up'?i-1:i+1;if(j<0||j>=list.length)return;
-  applyEdit();list.splice(i,1);list.splice(j,0,it);touchS(sc);save();renderBoard();
+  if(!bEdit)return;const sc=bEdit.s,list=boardList(sc),i=list.findIndex(x=>x.id===bEdit.id);if(i<0)return;const it=list[i],c=sc==='m'?null:activeSet(),rows=c?ruleItems(c):null;
+  if(op==='del'){if(c)c.setName??=c.name;list.splice(i,1);if(c)setRuleOrder(c,rows.filter(x=>x.it!==it));bEdit=null;touchS(sc);renderBoard();save();
+    toast((sc==='m'?'メモ':'ルール')+'を削除しました',()=>{list.splice(i,0,it);if(c)setRuleOrder(c,rows);touchS(sc);renderBoard();save()});return}
+  if(c){const k=rows.findIndex(x=>x.it===it),j=op==='up'?k-1:k+1;if(j<0||j>=rows.length)return;applyEdit();rows.splice(j,0,rows.splice(k,1)[0]);setRuleOrder(c,rows)}
+  else{const j=op==='up'?i-1:i+1;if(j<0||j>=list.length)return;applyEdit();list.splice(i,1);list.splice(j,0,it)}
+  touchS(sc);save();renderBoard();
 }
 /* 直している最中に、ほかの場所を押したら決定する */
 document.addEventListener('click',e=>{if(bEdit&&!e.target.closest('.bedit'))endEdit(true)},true);
-function boardList(s){if(s==='r')return cat().rules;if(s==='n'){const c=cat();c.notation=c.notation||[];return c.notation}const d=doc();d.memos=d.memos||[];return d.memos}
+function boardList(s){if(s==='r'||s==='n'){const c=activeSet();return c?(s==='r'?(c.rules??=[]):(c.notation??=[])):[]}const d=doc();return d?(d.memos??=[]):[]}
 for(const boardPane of [$('#pBoard'),$('#pLint')]){
 boardPane.addEventListener('click',e=>{
   const op=e.target.closest('[data-op]');if(op){boardOp(op.dataset.op);return}
-  const fd=e.target.closest('[data-fold]');if(fd){const k=fd.dataset.fold;S.prefs.fold=S.prefs.fold||{};S.prefs.fold[k]=!S.prefs.fold[k];if(bAdding===k)bAdding=null;renderBoard();save();return}
-  const a=e.target.closest('[data-add]');if(a){bAdding=a.dataset.add;bEdit=null;if(S.prefs.fold&&S.prefs.fold[bAdding]){S.prefs.fold[bAdding]=false;save()}renderBoard();return}
+  if(e.target.closest('#finishSetEdit')){editingSet=null;bEdit=null;bAdding=null;renderBoard();return}
+  const a=e.target.closest('[data-add]');if(a){
+    if(a.dataset.add==='rules'){openMenu(a,[{t:'執筆ルール',on:()=>{bAdding='r';bEdit=null;renderBoard()}},{t:'表記ルール',on:()=>{bAdding='n';bEdit=null;renderBoard()}}]);return}
+    bAdding=a.dataset.add;bEdit=null;renderBoard();return
+  }
   if(e.target.closest('a'))return;
   const b=e.target.closest('.bit');if(!b||getSelection().toString())return;
   bAdding=null;bEdit={s:b.dataset.s,id:b.dataset.id};renderBoard();
@@ -3067,7 +3128,7 @@ boardPane.addEventListener('contextmenu',e=>{
     openMenu({x:e.clientX,y:e.clientY},[
       {t:'直す',on:()=>{bAdding=null;bEdit={s:'n',id:it.id};renderBoard()}},
       {sep:1},
-      {t:'削除',on:()=>{const i=list.indexOf(it);list.splice(i,1);touchCats();renderBoard();renderLint();save();toast('表記ルールを削除しました',()=>{list.splice(i,0,it);touchCats();renderBoard();renderLint();save()})}}
+      {t:'削除',on:()=>{bEdit={s:'n',id:it.id};boardOp('del')}}
     ]);
     return;
   }
@@ -3076,7 +3137,7 @@ boardPane.addEventListener('contextmenu',e=>{
     {t:'コピー',on:()=>copyText(it.t,'コピーしました')},
     {t:'直す',on:()=>{bAdding=null;bEdit={s:b.dataset.s,id:it.id};renderBoard()}},
     {sep:1},
-    {t:'削除',on:()=>{const sc=b.dataset.s,i=list.indexOf(it);list.splice(i,1);touchBoard(sc);renderBoard();save();toast('メモを削除しました',()=>{list.splice(i,0,it);touchBoard(sc);renderBoard();save()})}}
+    {t:'削除',on:()=>{bEdit={s:b.dataset.s,id:it.id};boardOp('del')}}
   ]);
 });
 boardPane.addEventListener('dragstart',e=>{const b=e.target.closest('.bit');if(!b||b.dataset.s==='n')return;const it=boardList(b.dataset.s).find(x=>x.id===b.dataset.id);e.dataTransfer.setData('text/plain',it.t)});
@@ -3130,10 +3191,10 @@ function renderLint(){
   YURE.forEach(([k,res])=>{const cnt=res.map(re=>(all.match(re)||[]).length);if(cnt.filter(n=>n>0).length<2)return;
     const top=cnt.indexOf(Math.max(...cnt)),names=res.map(re=>re.source.replace(/\(\?[=!][^)]*\)/g,''));
     res.forEach((re,i)=>{if(i!==top&&cnt[i])yure.push([new RegExp(re.source,'g'),'表記ゆれ（'+names.join('／')+'。多いのは「'+names[top]+'」）'])})});
-  const nots=(cat().notation||[]);
+  const nots=docRuleSet(doc())?.notation||[];
   ed.querySelectorAll('p,li,h1,h2,h3,h4,blockquote,td,th').forEach(b=>{if(b.querySelector('p,li'))return;lintBlock(b,yure,nots).forEach(h=>lintHits.push([b,...h]))});
   lintSel=prev?lintHits.findIndex(h=>h[0]===prev[0]&&h[1]===prev[1]&&h[3]===prev[3]):-1;
-  $('#lintCap').textContent=lintHits.length?lintHits.length+'件':'指摘事項はありません';
+  $('#lintCap').textContent=doc()?(lintHits.length?lintHits.length+'件':'指摘事項はありません'):'';
   $('#lints').innerHTML=lintHits.map(([b,i,l,k],n)=>{const t=b.textContent;const s=t.slice(Math.max(0,i-14),i),w=t.slice(i,i+l),a=t.slice(i+l,i+l+14);return '<button class="lint proof-item'+(n===lintSel?' on':'')+'" type="button" data-n="'+n+'"><span class="k">'+k+'</span><span class="s">'+esc(s)+'<mark>'+esc(w)+'</mark>'+esc(a)+'</span></button>'}).join('');
   paintLint();
 }
@@ -3366,17 +3427,15 @@ document.addEventListener('keydown',e=>{
 
 $('#bDoc').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   {t:'新しい原稿',on:newDoc},
-  {t:'原稿を複製',on:dupDoc},
-  {t:'カテゴリを移す',dis:S.cats.length<2,sub:S.cats.filter(c=>c.id!==doc()?.cat).map(c=>({t:c.name,on:()=>moveDoc(c.id)}))},
   {sep:1},
-  {t:'Googleドキュメント用にコピー',on:exportGoogle},
-  {t:'note用にコピー',on:exportNote},
-  {t:'テキストで書き出す',on:exportText},
-  {t:'PDFで書き出す',on:pdfDlg},
+  {t:'Googleドキュメント用にコピー',dis:!doc(),on:exportGoogle},
+  {t:'note用にコピー',dis:!doc(),on:exportNote},
+  {t:'テキストで書き出す',dis:!doc(),on:exportText},
+  {t:'PDFで書き出す',dis:!doc(),on:pdfDlg},
   {sep:1},
-  {t:'以前の版',on:histDlg},
+  {t:'以前の版',dis:!doc(),on:histDlg},
   {sep:1},
-  {t:'この原稿を削除',danger:true,on:delDlg}
+  {t:'この原稿を削除',dis:!doc(),danger:true,on:delDlg}
 ],e.detail===0));
 $('#bLook').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>{const p=S.prefs;return [
   {t:'文字の大きさ',sub:[['小','s'],['中','m'],['大','l']].map(([t,v])=>({t,chk:p.fs===v,on:()=>{p.fs=v;applyPrefs();save()}}))},
@@ -3423,7 +3482,7 @@ async function syncNow(){
  }catch(e){toast(saveErr==='local'?'端末に保存できません。緊急退避をご利用ください。':'同期を開始できませんでした。同期状態をご確認ください。')}
  finally{manualSyncBusy=false;updateSave()}
 }
-async function logout(){try{await requireSaved()}catch(e){toast(e.message);return}if(dirtyAny()&&!confirm('未同期の原稿・カテゴリが端末に残ります。ログアウトしますか？'))return;try{await FB.signOut(auth)}catch(e){toast('ログアウトできませんでした');return}toast('ログアウトしました。原稿はこの端末に残っています')}
+async function logout(){try{await requireSaved()}catch(e){toast(e.message);return}if(dirtyAny()&&!confirm('未同期の原稿・タグ・ルールセットが端末に残ります。ログアウトしますか？'))return;try{await FB.signOut(auth)}catch(e){toast('ログアウトできませんでした');return}toast('ログアウトしました。原稿はこの端末に残っています')}
 function applyPrefs(){
   const h=document.documentElement,p=S.prefs;
   h.classList.remove('fs-s','fs-l','serif','ap-dark','ap-light');
@@ -3533,39 +3592,74 @@ function exportGoogle(){
 /* ---------- バックアップ・ヘルプ ---------- */
 /* 共通バックアップ v1：原稿、カテゴリ、端末画像 */
 const BAK=BackupV1;
-function backupCat(x){BAK.id(x.id);BAK.str(x.name,'カテゴリ名');BAK.unique(x.rules||[],'決まりごと').forEach(y=>BAK.str(y.t,'決まりごと'));BAK.unique(x.notation||[],'表記ルール').forEach(y=>{BAK.str(y.ng,'表記');BAK.str(y.ok,'表記')});const c={...BAK.clone(x),name:x.name||'カテゴリ',mode:x.mode||'g',rules:x.rules||[],notation:x.notation||[]},order=cleanDocOrder(x.docOrder);if(order)c.docOrder=order;else delete c.docOrder;return c}
+function validateLink(x){
+  if(!BAK.obj(x)||!Array.isArray(x.tags)||typeof x.ruleSet!=='string')BAK.fail('原稿のタグ・ルールセット情報が不正です。');
+  const tags=[...new Set(x.tags.map(BAK.id))];if(x.ruleSet)BAK.id(x.ruleSet);
+  return {tags,ruleSet:x.ruleSet};
+}
+function backupCat(x){
+  BAK.id(x.id);BAK.str(x.name,'名前');
+  BAK.unique(x.rules||[],'執筆ルール').forEach(y=>BAK.str(y.t,'執筆ルール'));
+  BAK.unique(x.notation||[],'表記ルール').forEach(y=>{BAK.str(y.ng,'表記');BAK.str(y.ok,'表記')});
+  if(x.kind!==undefined&&!['tag','rules','links'].includes(x.kind))BAK.fail('管理情報の形式が不正です。');
+  if(x.kind==='links'){
+    if(x.id!==LINKS)BAK.fail('原稿管理情報のIDが不正です。');
+    BAK.unique(x.links||[],'原稿管理情報').forEach(validateLink)
+  }else if(x.id===LINKS)BAK.fail('原稿管理情報のIDが不正です。');
+  for(const k of ['tagName','setName'])if(x[k]!==undefined)BAK.str(x[k],'名前');
+  for(const k of ['tagDeleted','setDeleted'])if(x[k]!==undefined&&typeof x[k]!=='boolean')BAK.fail('削除情報が不正です。');
+  if(x.ruleOrder!==undefined&&(!Array.isArray(x.ruleOrder)||x.ruleOrder.some(k=>typeof k!=='string'||!(/^[rn]:[A-Za-z0-9_-]{1,128}$/).test(k))))BAK.fail('ルールの並び順が不正です。');
+  const c={...BAK.clone(x),name:x.name||'カテゴリ',mode:x.mode||'g',rules:x.rules||[],notation:x.notation||[]},order=cleanDocOrder(x.docOrder);
+  if(order)c.docOrder=order;else delete c.docOrder;
+  return c;
+}
 function backupDoc(x,assets,ids,options){
   BAK.id(x.id);if(typeof x.html!=='string')BAK.fail('原稿のHTMLが不正です。');
   if(x.cat)BAK.id(x.cat);
   if(x.comments!=null&&!BAK.obj(x.comments))BAK.fail('コメントが不正です。');
   BAK.unique(x.memos||[],'メモ').forEach(y=>BAK.str(y.t,'メモ'));for(const key of Object.keys(x.comments||{})){BAK.id(key);if(!BAK.obj(x.comments[key]))BAK.fail('コメントが不正です。');BAK.str(x.comments[key].t,'コメント')}
   const mode=x.mode||'g';if(!['g','n'].includes(mode))BAK.fail('原稿モードが不正です。');
-  return {id:x.id,cat:x.cat,mode,title:BAK.str(x.title,'タイトル'),html:BAK.safeHTML(x.html,assets,ids,options),memos:x.memos||[],comments:x.comments||{},created:Number.isFinite(x.created)?x.created:now(),updatedAt:Number.isFinite(x.updatedAt)?x.updatedAt:now()}
+  return {id:x.id,cat:x.cat,...(x.management!==undefined?{management:validateLink(x.management)}:{}),mode,title:BAK.str(x.title,'タイトル'),html:BAK.safeHTML(x.html,assets,ids,options),memos:x.memos||[],comments:x.comments||{},created:Number.isFinite(x.created)?x.created:now(),updatedAt:Number.isFinite(x.updatedAt)?x.updatedAt:now()}
 }
 
-function vaultBody(d){return backupDoc(d,null,null,{preserveStyle:true})}
+function vaultBody(d){return backupDoc(BAK.strip(d,['management']),null,null,{preserveStyle:true})}
+function archiveBody(d){return backupDoc(archiveLink(d),null,null,{preserveStyle:true})}
 function vaultParts(d){const a=[...(d||'')],p=[];for(let i=0;i<a.length;i+=PART)p.push(a.slice(i,i+PART).join(''));return p.length?p:['']}
 async function vaultFlush(){await requireSaved()}
 function vaultNormalize(body,id){
  const r=backupDoc({...body,id});
  if(!body.comments){const t=document.createElement('template');t.innerHTML=r.html;for(const c of t.content.querySelectorAll('[data-c]')){c.removeAttribute('data-c');c.classList.remove('cm')}r.html=t.innerHTML}
- if(!S.cats.some(c=>c.id===r.cat))r.cat=S.cats[0].id;
- return r
+ if(!S.cats.some(c=>c.id===r.cat)&&r.cat!==UNCLASSIFIED)r.cat=UNCLASSIFIED;
+ delete r.management;return r
 }
-async function vaultRestore(body,id){await vaultFlush();const r={...vaultNormalize(body,id),updatedAt:now(),dirty:true,remoteAt:0,rparts:0,deleted:false,sample:false};await putDoc(r);setRec(r);openedId=null;showDoc(id);return id}
+async function putManagedDoc(r,link){
+  if(!link){await putDoc(r);setRec(r);return}
+  const list=withLinks(S.cats,[{id:r.id,...validateLink(link)}]),cm={...catsMeta,updatedAt:Math.max(now(),(catsMeta.updatedAt||0)+1),dirty:true};delete cm._touch;
+  const expected=BAK.canonical(catsKnown),next=catRecord(list,cm);
+  await BAK.write(idb,['docs','kv'],t=>{
+    t.objectStore('docs').add(r);const st=t.objectStore('kv'),q=st.get('cats');
+    q.onsuccess=()=>{if(BAK.canonical(q.result)!==expected)t.abort();else st.put(next,'cats')}
+  });
+  recordStore.remember(r);setRec(r);S.cats=list;catsMeta=cm;catsKnown=next;schedulePush(500);
+}
+async function vaultRestore(body,id){
+  await vaultFlush();const r={...vaultNormalize(body,id),updatedAt:now(),dirty:true,remoteAt:0,rparts:0,deleted:false,sample:false};
+  const link=body.management||explicitLink(body.id||body.doc);
+  await putManagedDoc(r,link);openedId=null;showDoc(id);return id
+}
 async function vaultVersion(h,legacy=false){
  await vaultFlush();const current=S.docs.find(d=>d.id===h.doc&&!d.deleted);
  if(legacy||!current)return vaultRestore(h,uid());
  if(!confirm(h.comments?'今の原稿をこの版に戻しますか？ 戻す前の状態も履歴に残します。':'旧形式の履歴は本文・タイトルのみです。現在のメモとコメントは安全のため現在の版として残し、別の原稿を作成しますか？'))return;
  await V.save(histRow(current,'before'),{required:true});
- if(!h.comments)return vaultRestore({...h,cat:current.cat,mode:current.mode},uid());
+ if(!h.comments)return vaultRestore({...h,cat:current.cat,mode:current.mode,management:rawLink(current)},uid());
  const r={...current,...vaultNormalize(h,h.doc),updatedAt:now(),dirty:true};delete r._touch;
  await putDoc(r);setRec(r);openedId=null;showDoc(r.id);toast('以前の版に戻しました')
 }
 const V=HistoryV2.make({app:'Writer',owner:()=>ownerBinding.owner(),locked:ownerLocked,open:histOpen,active:id=>S.docs.some(d=>d.id===id&&!d.deleted),pending:id=>S.docs.some(d=>d.id===id&&d.deleted),synced:()=>mode==='online'&&!pushing,blocked:()=>pushing,onUnlock:()=>schedulePush(500),newId:uid,restore:vaultRestore,restoreVersion:vaultVersion,pinCurrent:async(id,name)=>{await vaultFlush();await V.save(histRow(S.docs.find(d=>d.id===id),'fixed'),{required:true,name})},preview:r=>{const t=document.createElement('template');t.innerHTML=r.html||'';return t.content.textContent},label:b=>b.title,notice:toast});
 setInterval(()=>{if(!ownerLocked())V.cleanup()},60*60*1000);
 
-const backupCompare=x=>BAK.strip(backupDoc(x),['id','created','updatedAt']);
+const backupCompare=x=>BAK.strip(backupDoc(x.management?x:archiveLink(x)),['id','created','updatedAt']);
 function backupSignature(){return BAK.canonical([S.cats,S.docs,catsMeta])}
 const getBackupImage=k=>idbGet('imgs',k).then(b=>b||memImgs.get(k));
 /* 画像のみの一括引き継ぎ：原稿とFirebaseには書き込まない。 */
@@ -3581,7 +3675,7 @@ function rescueSnapshot(){
       const html=serial(),title=titleEd.textContent.trim();
       if(html!==d.html||title!==d.title)x={...d,html,title,sample:false,updatedAt:now()};
     }
-    return x.sample?[]:[backupDoc(x,null,ids,{preserveStyle:true})];
+    return x.sample?[]:[backupDoc(archiveLink(x),null,ids,{preserveStyle:true})];
   });
   return {app:'Writer',version:VERSION,emergency:true,exportedAt:new Date().toISOString(),cats:S.cats.map(backupCat),docs};
 }
@@ -3590,7 +3684,7 @@ function rescueLocal(){
   try{
     const data=rescueSnapshot(),raw=JSON.stringify(data,null,2);
     if(!data.docs.length&&!data.cats.length){toast('退避できるデータはありません。');return}
-    if(!confirm('現在メモリ上にある原稿（'+data.docs.length+'件）とカテゴリ・表記ルールをJSONファイルに緊急退避します。\n画像実体（画像名・参照のみ保持）、履歴・ゴミ箱・端末固有の設定・クラウドにしかない原稿は含みません。通常のバックアップではありません。\n復旧後に「バックアップから読み込む」で追加できます。画像の再選択が必要になる場合があります。既存データは置き換えません。\n退避ファイルを保存しますか？'))return;
+    if(!confirm('現在メモリ上にある原稿（'+data.docs.length+'件）とタグ・ルールセットをJSONファイルに緊急退避します。\n画像実体（画像名・参照のみ保持）、履歴・ゴミ箱・端末固有の設定・クラウドにしかない原稿は含みません。通常のバックアップではありません。\n復旧後に「バックアップから読み込む」で追加できます。画像の再選択が必要になる場合があります。既存データは置き換えません。\n退避ファイルを保存しますか？'))return;
     if(ownerLocked())return;
     BAK.download(BAK.filename('Writer').replace('-backup-','-編集中データ退避-'),new Blob([raw],{type:'application/json'}));
     toast('退避ファイルを作成しました。保存先をご確認ください。',null,5000);
@@ -3603,7 +3697,7 @@ async function saveBackup(){
     await doSave();if(saveErr==='local')BAK.fail('原稿を端末に保存できません。「編集中の原稿を緊急退避」をお使いください。');
     const warnings=[],vault=await V.backup(),hs=vault.history,ids=[];
     for(const t of vault.trash)BAK.safeHTML(t.body.html,null,ids,{preserveStyle:true});
-    const docs=live().filter(x=>!x.sample).map(x=>backupDoc(x,null,ids,{preserveStyle:true}));
+    const docs=live().filter(x=>!x.sample).map(x=>backupDoc(archiveLink(x),null,ids,{preserveStyle:true}));
     for(const h of hs||[])BAK.safeHTML(h.html||'',null,ids,{preserveStyle:true});
     const data={app:'Writer',version:VERSION,cats:S.cats.map(backupCat),docs,historySchema:2,trash:vault.trash};
     const pack=await BAK.pack('Writer',VERSION,data,hs||[],{},warnings,{documents:true,categories:true,history:'端末のみ',images:'参照情報のみ',settings:'端末固有設定は対象外'});
@@ -3618,19 +3712,23 @@ async function restoreBackup(file){
       const input=await BAK.read(file,'Writer',[],VERSION),data=input.data,warnings=input.warnings,ids=[],styleReport={count:0};
       await doSave();if(!idb||saveErr==='local')BAK.fail('端末保存領域を利用できません。');
       const before=backupSignature(),owner=fuid;
-      const cs=BAK.unique(data.cats||[],'カテゴリ').map(backupCat),cp=await BAK.plan('Writer','category',cs,S.cats.map(backupCat),x=>BAK.strip(x,['id','docOrder']),x=>{x.name+='（バックアップ）'});
+      const sourceCats=BAK.unique(data.cats||[],'タグ・ルールセット').map(backupCat),cs=sourceCats.filter(c=>!isLinks(c)),
+        cp=await BAK.plan('Writer','category',cs,S.cats.filter(c=>!isLinks(c)).map(backupCat),x=>BAK.strip(x,['id','docOrder']),x=>{x.name+='（バックアップ）';if(x.tagName!==undefined)x.tagName+='（バックアップ）';if(x.setName!==undefined)x.setName+='（バックアップ）'});
+      const mapRef=id=>cp.mapping.get(id)||id;
+      const remapCat=x=>{
+        const link=x.management||rawLink(x,sourceCats);
+        x.management={tags:link.tags.map(mapRef),ruleSet:mapRef(link.ruleSet)};
+        if(x.cat&&cp.mapping.has(x.cat))x.cat=cp.mapping.get(x.cat);
+        else if(x.cat!==UNCLASSIFIED&&!S.cats.some(c=>c.id===x.cat)){x.cat=UNCLASSIFIED}
+        return x
+      };
       let incoming=[];
       for(const x of BAK.arr(data.docs,'原稿')){
         if(!BAK.obj(x))BAK.fail('原稿が不正です。');
         if(x.deleted){warnings.push('旧形式の削除済み原稿を省略しました。');continue}
         let y=BAK.clone(x);if(!y.id&&input.legacy)y.id='legacy-'+(await BAK.hash(BAK.canonical(y))).slice(0,32);
         y=backupDoc(y,null,ids,{styleReport});
-        if(y.cat&&cp.mapping.has(y.cat))y.cat=cp.mapping.get(y.cat);
-        else if(!y.cat&&input.legacy)y.cat=S.cats[0].id;
-        else if(input.legacy&&!y.cat)y.cat=S.cats[0].id;
-        else if(input.legacy&&S.cats.some(c=>c.id===y.cat)){} 
-        else if(input.legacy){warnings.push('旧JSONのカテゴリ参照がないため、先頭カテゴリに追加します。');y.cat=S.cats[0].id;}else BAK.fail('原稿のカテゴリ参照が不正です。');
-        incoming.push(y)
+        incoming.push(remapCat(y))
       }
       const incomingTrash=V.incomingTrash(data);for(const t of incomingTrash)backupDoc({...t.body,id:t.doc},null,ids,{styleReport});
       BAK.unique(incoming,'原稿');for(const h of input.history)BAK.safeHTML(h.html||'',null,ids,{styleReport});
@@ -3639,12 +3737,12 @@ async function restoreBackup(file){
       incoming=incoming.map(x=>backupDoc(x,ap.map));
       const p=await BAK.plan('Writer','document',incoming,S.docs,backupCompare,x=>{x.title+='（バックアップ）'});
       for(const c of cp.add){const order=cleanDocOrder(c.docOrder);if(order)c.docOrder=cleanDocOrder(order.map(id=>p.mapping.get(id)).filter(Boolean));}
-      const remapCat=x=>{if(x.cat&&cp.mapping.has(x.cat))x.cat=cp.mapping.get(x.cat);return x};
-      const hp=await V.importPlan(incomingTrash,input.history,p.mapping,(b,id)=>remapCat(backupDoc({...b,id},ap.map)),(h,target)=>{if(h.comments)return {...h,...BAK.strip(remapCat(backupDoc({...h,id:target},ap.map)),['id','updatedAt'])};h.html=BAK.safeHTML(h.html||'',ap.map);return h},warnings);
-      if(!confirm(BAK.preview(p,warnings,['追加カテゴリ：'+cp.add.length+'件','追加画像：'+ap.add.size+'件','追加履歴：'+hp.history.length+'件','追加ゴミ箱：'+hp.trash.length+'件'])))return;
+      const hp=await V.importPlan(incomingTrash,input.history,p.mapping,(b,id)=>remapCat(backupDoc({...b,id},ap.map)),(h,target)=>{if(h.comments)return {...h,...BAK.strip(remapCat(backupDoc({...h,id:h.doc},ap.map)),['id','updatedAt'])};h.html=BAK.safeHTML(h.html||'',ap.map);if(h.management){h.management=validateLink(h.management);h.management={tags:h.management.tags.map(mapRef),ruleSet:mapRef(h.management.ruleSet)}}return h},warnings);
+      if(!confirm(BAK.preview(p,warnings,['追加タグ・ルールセット情報：'+cp.add.length+'件','追加画像：'+ap.add.size+'件','追加履歴：'+hp.history.length+'件','追加ゴミ箱：'+hp.trash.length+'件'])))return;
       if(backupSignature()!==before||owner!==fuid)BAK.fail('準備中にデータまたはアカウントが変わりました。');
-      const records=p.add.map(x=>({...x,dirty:true,remoteAt:0,rparts:0,deleted:false,updatedAt:now()}));
-      const catsNext=[...S.cats,...cp.add],cm={...catsMeta,updatedAt:now(),dirty:true};delete cm._touch;
+      const records=p.add.map(x=>({...BAK.strip(x,['management']),dirty:true,remoteAt:0,rparts:0,deleted:false,updatedAt:now()}));
+      const catsNext=withLinks([...S.cats,...cp.add],p.add.map(x=>({id:x.id,...x.management}))),catalogChanged=!AS.equal(S.cats,catsNext),
+        cm={...catsMeta,updatedAt:Math.max(now(),(catsMeta.updatedAt||0)+1),dirty:true};delete cm._touch;
       const expected=BAK.canonical(await idbGet('kv','cats'));
       const undo=await V.stageImport(hp);
       try{
@@ -3653,11 +3751,11 @@ async function restoreBackup(file){
         await BAK.write(idb,['docs','kv','imgs'],t=>{
           const docs=t.objectStore('docs'),imgs=t.objectStore('imgs'),kv=t.objectStore('kv');
           records.forEach(x=>docs.add(x));for(const [k,b] of ap.add)imgs.add(b,k);
-          if(cp.add.length){const r=kv.get('cats');r.onsuccess=()=>{if(BAK.canonical(r.result)!==expected)t.abort();else kv.put({list:catsNext,...cm},'cats')}}
+          if(catalogChanged){const r=kv.get('cats');r.onsuccess=()=>{if(BAK.canonical(r.result)!==expected)t.abort();else kv.put({list:catsNext,...cm},'cats')}}
         })
       }catch(e){await undo().catch(()=>{});throw e}
-      records.forEach(recordStore.remember);S.docs.push(...records);if(cp.add.length){S.cats.push(...cp.add);catsMeta=cm;catsKnown=catRecord(catsNext,cm)}
-      $('#scrim').hidden=true;$('#scrim').innerHTML='';renderAllSide();schedulePush(500);
+      records.forEach(recordStore.remember);S.docs.push(...records);if(catalogChanged){S.cats=catsNext;catsMeta=cm;catsKnown=catRecord(catsNext,cm)}
+      $('#scrim').hidden=true;$('#scrim').innerHTML='';if(!doc()&&records.length)showDoc(records[0].id);else renderAllSide();schedulePush(500);
       toast(records.length+'件の原稿、'+hp.history.length+'件の履歴、'+ap.add.size+'件の画像を追加しました（重複'+p.skip.length+'件）',null,5000);
     })
   }catch(e){toast('読み込めません：'+e.message,null,7000)}
@@ -3678,7 +3776,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[["原稿一覧","原稿をドラッグして並べ替え（タッチでは長押し）。並び順は端末間で同期"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・ルール","校正で検出した箇所を本文に波線で表示。校正タブでカテゴリごとの基本ルール（確認用）・表記ルール（自動検出用）を登録"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・カテゴリ・表記ルール・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
+  const rows=[["原稿一覧","原稿は更新日時順またはタイトル順。タグで絞り込み、タイトル・本文を検索。タグは原稿ごとに編集し、G_Doc・noteは執筆モードに連動。新規作成は原稿メニューから"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・ルール","校正で検出した箇所を本文に波線で表示。校正タブでルールセットを管理し、原稿ごとに選択。執筆ルールは確認用、表記ルールは自動検出用。ルールの順序は編集欄の上へ・下へで変更"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・タグ・ルールセット・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
   const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
   dl.el.querySelector('.x').onclick=()=>{dl.close();settingsMenu.back('help')};
 }
@@ -3725,7 +3823,7 @@ updateOwnerLock();
    await ownerBinding.load(async()=>docs.some(priorCloud)||priorCloud(cs)||await historyOwnerEvidence());
   }catch(e){ownerBinding.fail('storage')}
   updateOwnerLock();
-  if(!docs.length&&!(cs&&cs.list&&cs.list.length)){S=sampleState()}
+  if(!docs.length&&!(cs&&cs.list&&cs.list.length)){S={cats:[{id:DEF_CAT,name:'未分類',mode:'g',rules:[]}],docs:[],cur:null}}
   else{
     S={cats:(cs&&Array.isArray(cs.list)&&cs.list.length)?cs.list:[{id:DEF_CAT,name:'未分類',mode:'g',rules:[]}],docs};
     if(cs){catsMeta={...cs,updatedAt:cs.updatedAt||0,dirty:!!cs.dirty,remoteAt:cs.remoteAt||0};delete catsMeta.list;delete catsMeta._touch;}
@@ -3733,8 +3831,7 @@ updateOwnerLock();
   S.prefs=Object.assign({fs:'m',font:'sans',theme:'auto',tab:'docs'},(ui&&ui.prefs)||{});
   if(ui){S.cur=ui.cur;S.curCat=ui.curCat}
   if(!S.cats.some(c=>c.id===S.curCat))S.curCat=S.cats[0].id;
-  if(!live().length){const d=blankDoc(S.cats[0].id);d._touch=true;S.docs.push(d)}
-  if(!doc())S.cur=(categoryDocs(S.curCat)[0]||live().sort(byNew)[0]).id;
+  if(!doc())S.cur=live().sort(byNew)[0]?.id||null;
   applyPrefs();showDoc(S.cur);
   if(!idb){saveErr='local';updateSave();toast('このブラウザでは端末に保存できません。アプリを閉じる前に緊急退避してください。',null,8000)}
   initFirebase();
