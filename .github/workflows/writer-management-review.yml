@@ -1,0 +1,24 @@
+name: Writer management focused Chrome review
+on:
+  push:
+    branches: [codex/writer-management-review]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Pure regressions and shared module integrity
+        run: |
+          node common-code-check.cjs
+          node --test backup-v1.test.cjs atomic-sync.test.cjs writer-image-v1.test.cjs toc-reorder.test.cjs list-reorder.test.cjs
+      - name: Focused isolated Chrome review
+        run: |
+          google-chrome --version
+          python3 -m venv .testvenv
+          .testvenv/bin/pip -q install playwright==1.66.1
+          .testvenv/bin/python management-review.py
