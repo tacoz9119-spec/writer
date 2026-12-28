@@ -19,7 +19,7 @@
    IDEA: Googleドキュメントの代わりになる、横書きの原稿用紙
    PICTURE: 白いページそのもの（左に原稿の一覧、右にコメント）
    COLOUR and TYPE: シリーズ共通の灰色の机・白い紙・赤茶の強調・青のカーソル／UIは14px、本文は16px
-   LAYOUT: 帯55px＋左パネル245px＋ページ（幅いっぱい）＋右パネル（コメント）180px */
+   LAYOUT: 帯55px＋左パネル245px＋ページ（幅いっぱい）＋右パネル（コメント）220〜245px（画面幅に応じて切り替え） */
 :root{
   --desk:#E6E9E9;--paper:#FCFCFB;--bar:#F5F6F6;--edge:#CDD2D3;--rule:#8E9597;--rule-soft:#D3D7D8;
   --ink:#1D2224;--muted:#5C6668;--accent:#B23F27;--caret:#2563EB;--pill:#ECEFEF;--pillh:#DDE2E3;
@@ -238,8 +238,9 @@ html.touch .lgbox input{font-size:16px}
 ::selection{background:color-mix(in srgb,var(--caret) 22%,transparent)}
 
 /* コメント欄 */
-/* 右パネル：コメント（幅180px。左パネルと同じ灰色の面） */
-#cmts{flex:0 0 180px;width:180px;background:var(--bar);position:relative;padding:10px 12px}
+/* 右パネル：コメント（幅220px、画面幅1200px以上では左パネルと同じ245px） */
+#cmts{flex:0 0 220px;width:220px;background:var(--bar);position:relative;padding:10px 12px}
+@media (min-width:1200px){#cmts{flex-basis:245px;width:245px}}
 /* パネルの境目は、上下に16pxずつ余白をとった縦線だけ（Tebikae と同じ）。帯から下は1枚の面に見せる */
 #side::after,#cmts::before{content:"";position:absolute;top:16px;bottom:16px;width:1px;background:var(--hair);pointer-events:none}
 #side::after{right:0}#cmts::before{left:0}
@@ -1341,7 +1342,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.20';
+const VERSION='1.41.21';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);

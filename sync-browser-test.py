@@ -140,6 +140,14 @@ with sync_playwright() as p:
     load();ev('T.start(null)');ev('T.seed()');ev('T.push()')
     assert 'alpha' in ev('T.body()') and not row()['dirty'] and row()['syncFP']
     assert row()['memos'][0]['t']=='memo' and row()['comments']['c1']['t']=='comment'
+    # Verify the actual pane geometry at device examples and breakpoint edges.
+    view=page.viewport_size
+    for w,left,right in [(1470,245,245),(1200,245,245),(1199,245,220),(1133,245,220),(901,245,220),(900,0,0),(744,0,0)]:
+        page.set_viewport_size({'width':w,'height':844})
+        widths=ev("()=>['#side','#cmts'].map(s=>Math.round(document.querySelector(s).getBoundingClientRect().width))")
+        assert widths==[left,right],(w,widths)
+    page.set_viewport_size(view)
+    print('PASS: responsive comment pane widths and unchanged sidebar',flush=True)
     ev("T.edit('beta')");ev('T.lose()')
     try:ev('T.push()')
     except Exception as e:assert 'response lost' in str(e),e
