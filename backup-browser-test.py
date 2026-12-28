@@ -134,6 +134,12 @@ with sync_playwright() as p:
             c.close()
         if APP=='writer':
             c,page,errors,dialogs,control=fresh()
+            # A fresh Writer workspace no longer creates a manuscript implicitly.
+            assert not snap(page)
+            page.get_by_role('button',name='原稿',exact=True).click()
+            page.get_by_role('menuitem',name='新しい原稿',exact=True).click()
+            page.wait_for_function("document.querySelector('#ed').isContentEditable && document.querySelector('#cards .card.cur')")
+            assert len(snap(page))==1
             r=page.evaluate('''async()=>{
                 const src=await __fixturePNG("rgba(20,30,40,0.5)",2400,1800);
                 const p=await WriterImageV1.prepare(src).catch(e=>{throw Error("resize large: "+e.message)});
@@ -166,7 +172,12 @@ with sync_playwright() as p:
         assert len(snap(page))==1,(snap(page),dialogs,errors)
         restored=snap(page)[0]['html']
         hs=page.evaluate('async()=>await __test.history()')
-        assert len(hs)==1,hs
+        # Restoring into an empty workspace opens the first restored manuscript,
+        # which records the normal open snapshot in addition to the imported history.
+        imported=[h for h in hs if h['why']=='synthetic']
+        opened=[h for h in hs if h['why']=='open']
+        assert len(hs)==2 and len(imported)==1 and len(opened)==1,hs
+        assert imported[0]['doc']==opened[0]['doc']==snap(page)[0]['id'],hs
         checks=page.evaluate('''x=>{
             const t=document.createElement('template');t.innerHTML=x.restored;
             const p=t.content.querySelector('p').style, span=t.content.querySelector('span').style;
@@ -176,14 +187,14 @@ with sync_playwright() as p:
             const cleaned=BackupV1.safeHTML('<span style="color: blue; background-image: url(https://example.invalid/a); position: fixed; --x: red; font-weight: var(--x)">test</span>');
             const tt=document.createElement('template');tt.innerHTML=cleaned;const css=tt.content.querySelector('span').style;
             return {alignment:p.textAlign,lineHeight:p.lineHeight,fontSize:span.fontSize,fontWeight:span.fontWeight,color:span.color,background:span.backgroundColor,letterSpacing:span.letterSpacing,whiteSpace:span.whiteSpace,history:hs.cssText,rejected,malicious:css.cssText}
-        }''',{'restored':restored,'history':hs[0]['html']})
+        }''',{'restored':restored,'history':imported[0]['html']})
         assert checks['alignment']=='center' and checks['lineHeight']=='1.5' and checks['fontSize']=='16px' and checks['fontWeight']=='600',checks
         assert checks['color']=='rgb(10, 20, 30)' and checks['background']=='rgb(240, 240, 240)' and checks['letterSpacing']=='1px' and checks['whiteSpace']=='pre-wrap',checks
         assert checks['history']=='color: red;' and checks['malicious']=='color: blue;' and checks['rejected'],checks
         assert any('未対応CSS' in d for d in dialogs),dialogs
         before=[d['id'] for d in snap(page)]
         binimp(page,raw);assert [d['id'] for d in snap(page)]==before
-        assert len(page.evaluate('async()=>await __test.history()'))==1
+        assert len(page.evaluate('async()=>await __test.history()'))==len(hs)
         assert not errors,errors
         c.close()
         print('Writer PASS: styled original document and history exported losslessly, safe formatting restored, unsafe CSS removed with notice, event handler rejected, repeated import deduplicated',flush=True)
