@@ -1,0 +1,39 @@
+name: Panel forms targeted Chrome test
+on:
+  push:
+    branches: [codex/panel-forms-smoke-20261228]
+permissions:
+  contents: read
+jobs:
+  panel-forms:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: review
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: tacoz9119-spec/hongaki
+          ref: f6f500e5779fcdac23449bddbc3825e0ecc79c40
+          path: hongaki
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: tacoz9119-spec/bunpitu
+          ref: ded64151b5c6c6ad6faa1e1f2127106fa261d656
+          path: bunpitu
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: tacoz9119-spec/writer
+          ref: fba9a0a3e2e0ce403f002191206e40a3cf03b28e
+          path: writer
+          persist-credentials: false
+      - name: Test form layout and actions (installed Chrome)
+        run: |
+          google-chrome --version
+          python3 -m venv .testvenv
+          .testvenv/bin/pip -q install playwright==1.66.1
+          .testvenv/bin/python review/review-forms.py
