@@ -118,6 +118,10 @@ html.touch .lgbox input{font-size:16px}
 .cards{display:flex;flex-direction:column}
 .card{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--pillh);border-radius:0;background:transparent;padding:8px 6px;color:inherit}   /* カードをやめ、区切り線のある一覧に */
 .card:hover{background:var(--pill)}
+#cards .card{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cards.list-sorting .card{transition:transform .15s ease}
+#cards .card.list-dragging{cursor:grabbing;transition:none;position:relative;z-index:2;background:var(--paper);border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.12),0 8px 20px rgba(0,0,0,.14)}
+
 .card.cur{background:var(--pill);border-radius:4px;border-bottom-color:transparent}
 .card .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .card .t b{font-size:14px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1405,7 +1409,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.16';
+const VERSION='1.41.17';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1719,7 +1723,7 @@ const recIdx=id=>S.docs.findIndex(d=>d.id===id);
 function setRec(r){const i=recIdx(r.id);if(i>=0)S.docs[i]=r;else S.docs.push(r);textCache.delete(r.id)}
 async function putLocal(r){await putDoc(r);setRec(r)}
 async function removeLocal(id){await delDocRec(id);const i=recIdx(id);if(i>=0)S.docs.splice(i,1);textCache.delete(id);sentParts.delete(id)}
-function nextDocAfterLoss(){openedId=null;const next=live().filter(d=>catOf(d)===S.curCat).sort(byNew)[0]||live().sort(byNew)[0];if(next)showDoc(next.id);else{const d=blankDoc(S.cats[0].id);touch(d);S.docs.push(d);showDoc(d.id)}}
+function nextDocAfterLoss(){openedId=null;const next=categoryDocs(S.curCat)[0]||live().sort(byNew)[0];if(next)showDoc(next.id);else{const d=blankDoc(S.cats[0].id);touch(d);S.docs.push(d);showDoc(d.id)}}
 function parentOf(d,parts,ver){return{title:d.title||'',cat:d.cat||DEF_CAT,mode:d.mode||'g',memos:JSON.stringify(d.memos||[]),comments:JSON.stringify(d.comments||{}),created:d.created||ver,parts:Object.keys(parts).length,updatedAt:ver,deleted:false,device:DEVICE()}}
 function comparable(d){const x=vaultBody(d);delete x.id;delete x.updatedAt;return x}
 function cloudRecord(id,r){
@@ -2500,16 +2504,179 @@ function updSel(){
   $('#sSelW').hidden=!n;$('#sSel').textContent=n.toLocaleString();updTop();
 }
 
+/* Reorder: mouse drag after 4 px; touch tap/scroll until a 400 ms hold.
+   Touch Events let the first move after the hold cancel native scrolling
+   without disabling scrolling (touch-action:none) on the whole list. */
+function installHoldDrag(root, pick, lift, move, drop){
+  let pending=null, suppressed=null;
+  const HOLD=400, TOUCH_SLOP=12, MOUSE_START=4, TOUCH_MOVE=8;
+  function attached(p){return p.item.isConnected&&root.contains(p.item)}
+  function finish(apply){
+    const p=pending;if(!p)return;
+    pending=null;clearTimeout(p.timer);
+    if(p.active){suppressed=p.item;drop(apply&&attached(p),p);}
+  }
+  function begin(item,id,x,y,touch){
+    if(pending||!item)return;
+    suppressed=null;
+    const p=pending={item,id,x,y,touch,active:false,moved:false,timer:0};
+    if(touch)p.timer=setTimeout(()=>activate(p),HOLD);
+  }
+  function activate(p){
+    if(pending!==p)return false;
+    if(!attached(p)){finish(false);return false}
+    p.active=lift(p.item,p.x,p.y)!==false;
+    if(!p.active)finish(false);
+    return p.active;
+  }
+  function motion(x,y,e){
+    const p=pending;if(!p)return;
+    if(!attached(p)){finish(false);return}
+    const distance=Math.hypot(x-p.x,y-p.y);
+    if(!p.active){
+      if(p.touch){if(distance>TOUCH_SLOP)finish(false);return}
+      if(distance<MOUSE_START||!activate(p))return;
+    }
+    if(distance>=(p.touch?TOUCH_MOVE:MOUSE_START))p.moved=true;
+    if(e.cancelable)e.preventDefault();
+    else if(p.touch){finish(false);return}
+    move(x,y);
+  }
+  function release(e,apply){
+    if(pending?.active&&e.cancelable)e.preventDefault();
+    finish(apply);
+  }
+  root.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch')return;
+    if(e.button!==0||e.isPrimary===false){finish(false);return}
+    if(!pending)suppressed=null;
+    begin(pick(e.target),e.pointerId,e.clientX,e.clientY,false);
+  },true);
+  document.addEventListener('pointermove',e=>{if(pending&&!pending.touch&&e.pointerId===pending.id)motion(e.clientX,e.clientY,e)},true);
+  document.addEventListener('pointerup',e=>{if(pending&&!pending.touch&&e.pointerId===pending.id)release(e,true)},true);
+  document.addEventListener('pointercancel',e=>{if(pending&&!pending.touch&&e.pointerId===pending.id)release(e,false)},true);
+  root.addEventListener('touchstart',e=>{
+    if(e.touches.length!==1){finish(false);return}
+    if(!pending)suppressed=null;
+    const t=e.changedTouches[0];if(t)begin(pick(e.target),t.identifier,t.clientX,t.clientY,true);
+  },{capture:true,passive:true});
+  root.addEventListener('touchmove',e=>{
+    if(!pending?.touch)return;
+    if(e.touches.length!==1){finish(false);return}
+    const t=Array.from(e.changedTouches).find(t=>t.identifier===pending.id);
+    if(t)motion(t.clientX,t.clientY,e);
+  },{capture:true,passive:false});
+  root.addEventListener('touchend',e=>{
+    if(pending?.touch&&Array.from(e.changedTouches).some(t=>t.identifier===pending.id))release(e,true);
+  },{capture:true,passive:false});
+  root.addEventListener('touchcancel',e=>{if(pending?.touch)release(e,false)},{capture:true,passive:false});
+  // A scroll before the hold, secondary touch, lost window or Esc cancels.
+  document.addEventListener('scroll',()=>{if(pending&&!pending.active)finish(false)},{capture:true,passive:true});
+  document.addEventListener('touchstart',e=>{if(pending&&e.touches.length!==1)finish(false)},{capture:true,passive:true});
+  window.addEventListener('blur',()=>finish(false));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)finish(false)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pending){e.preventDefault();e.stopPropagation();finish(false)}},true);
+  root.addEventListener('contextmenu',e=>{
+    if((pending?.touch&&pending.item.contains(e.target))||(suppressed&&suppressed.contains(e.target)&&e.pointerType==='touch')){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+  },true);
+  root.addEventListener('click',e=>{
+    if(!suppressed||e.detail===0)return;
+    // A fresh pointer/touch down clears this, so only the click following
+    // the completed (or canceled) drag is suppressed, not the next tap.
+    suppressed=null;e.preventDefault();e.stopImmediatePropagation();
+  },true);
+}
+
+/* 同じ長押し・ドラッグ操作を、行全体で並べ替える一覧にも適用する。 */
+function installListReorder(list,selector,allowed,onMove){
+  let drag=null;
+  const rows=()=>Array.from(list.children).filter(r=>r.matches(selector));
+  const scroller=el=>{for(let e=el;e;e=e.parentElement){const o=getComputedStyle(e).overflowY;if((o==='auto'||o==='scroll')&&e.scrollHeight>e.clientHeight)return e}return null};
+  const clear=d=>{list.classList.remove('list-sorting');d.rows.forEach(r=>{r.style.transform='';r.classList.remove('list-dragging')})};
+  const scrollTop=d=>d.sc?d.sc.scrollTop:0;
+  const update=()=>{
+    const d=drag,dy=d.y-d.y0+scrollTop(d)-d.s0,mid=d.top[d.from]+d.h[d.from]/2+dy;
+    d.row.style.transform='translateY('+dy+'px)';
+    let to=d.from;
+    for(let j=d.from+1;j<d.rows.length;j++){if(mid>d.top[j]+d.h[j]/2)to=j;else break}
+    if(to===d.from)for(let j=d.from-1;j>=0;j--){if(mid<d.top[j]+d.h[j]/2)to=j;else break}
+    d.to=to;
+    d.rows.forEach((r,j)=>{if(j===d.from)return;const shift=j>d.from&&j<=to?-d.step:j<d.from&&j>=to?d.step:0;r.style.transform=shift?'translateY('+shift+'px)':''});
+  };
+  installHoldDrag(list,target=>{
+    const row=target.closest(selector);return row&&row.parentElement===list&&allowed()&&rows().length>1?row:null;
+  },(row,x,y)=>{
+    if(drag||!allowed())return false;
+    const rs=rows(),from=rs.indexOf(row);if(from<0||rs.length<2)return false;
+    const rects=rs.map(r=>r.getBoundingClientRect()),h=rects.map(r=>r.height),top=rects.map(r=>r.top);
+    const gap=from+1<rs.length?top[from+1]-top[from]-h[from]:top[from]-top[from-1]-h[from-1];
+    drag={row,rows:rs,from,to:from,top,h,step:h[from]+gap,sc:scroller(list),y0:y,y};
+    drag.s0=scrollTop(drag);list.classList.add('list-sorting');row.classList.add('list-dragging');
+  },(x,y)=>{
+    if(!drag)return;
+    drag.y=y;
+    if(drag.sc){const r=drag.sc.getBoundingClientRect();if(y<r.top+30)drag.sc.scrollTop-=12;else if(y>r.bottom-30)drag.sc.scrollTop+=12}
+    update();
+  },(apply,p)=>{
+    if(!drag)return;
+    const d=drag;drag=null;
+    const rs=rows(),same=rs.length===d.rows.length&&rs.every((r,i)=>r===d.rows[i]);
+    if(apply&&p.moved&&same&&allowed()&&d.to!==d.from){
+      d.rows.forEach(r=>r.style.transition='none');clear(d);void list.offsetHeight;d.rows.forEach(r=>r.style.transition='');
+      onMove(d.from,d.to,d.rows);
+    }else clear(d);
+  });
+  list.addEventListener('keydown',e=>{
+    if(e.isComposing||!allowed()||!['ArrowUp','ArrowDown'].includes(e.key))return;
+    const rs=rows(),from=rs.indexOf(e.target.closest(selector)),to=from+(e.key==='ArrowUp'?-1:1);
+    if(from<0||to<0||to>=rs.length)return;
+    e.preventDefault();e.stopPropagation();if(onMove(from,to,rs)!==false)rows()[to]?.focus({preventScroll:true});
+  });
+}
+
 /* ---------- 原稿の一覧 ---------- */
 const textCache=new Map();
 function docText(d){if(d.id===S.cur)return bodyText(ed);let t=textCache.get(d.id);if(t==null){const x=document.createElement('div');x.innerHTML=d.html||'';t=bodyText(x);textCache.set(d.id,t)}return t}
+/* 初回の並べ替えまでは従来の更新順。以降は保存した並び順を維持し、新しい原稿を先頭に置く。 */
+function cleanDocOrder(value){return Array.isArray(value)?[...new Set(value.filter(id=>typeof id==='string'&&id.length>0))]:null}
+function orderedDocs(c,list){
+  const saved=cleanDocOrder(c?.docOrder);
+  if(!saved)return list.slice().sort(byNew);
+  const rank=new Map(saved.map((id,i)=>[id,i]));
+  return list.slice().sort((a,b)=>{
+    const x=rank.get(a.id),y=rank.get(b.id);
+    if(x===undefined&&y===undefined)return (b.created||0)-(a.created||0)||a.id.localeCompare(b.id);
+    if(x===undefined)return -1;if(y===undefined)return 1;return x-y;
+  });
+}
+function reorderVisibleDocs(c,list,visible,from,to){
+  if(from<0||to<0||from>=visible.length||to>=visible.length||from===to||new Set(visible).size!==visible.length)return null;
+  const liveIds=orderedDocs(c,list).map(d=>d.id),liveSet=new Set(liveIds);
+  if(visible.some(id=>!liveSet.has(id)))return null;
+  const saved=cleanDocOrder(c.docOrder),ranked=new Set(saved||[]);
+  // Preserve invisible (search results, the next 20, or not yet downloaded) IDs and their slots.
+  const base=saved?[...liveIds.filter(id=>!ranked.has(id)),...saved]:liveIds;
+  const selected=new Set(visible),moving=visible.slice();
+  if(base.filter(id=>selected.has(id)).some((id,j)=>id!==visible[j]))return null;
+  moving.splice(to,0,moving.splice(from,1)[0]);
+  let i=0;return base.map(id=>selected.has(id)?moving[i++]:id);
+}
+function categoryDocs(cid){return orderedDocs(S.cats.find(c=>c.id===cid),live().filter(d=>catOf(d)===cid))}
+function canReorderDocs(){return !!S&&!ownerLocked()}
+function moveDocOrder(from,to,rows){
+  if(!canReorderDocs())return false;
+  const c=cat(),next=reorderVisibleDocs(c,live().filter(d=>catOf(d)===c.id),rows.map(r=>r.dataset.id),from,to);
+  if(!next)return false;
+  c.docOrder=next;touchCats();save();renderCards();return true;
+}
 let showAll=false;
 function renderCards(){
   const c=cat();$('#catName').textContent=c.name;
   const q=$('#q').value.trim().toLowerCase();
-  let list=live().filter(d=>catOf(d)===c.id);
+  let list=categoryDocs(c.id);
   const d0=doc();if(d0&&d0.cat===c.id){d0._t=titleEd.textContent.trim()}
-  list.sort(byNew);
   const total=list.length;let html='';
   if(q){
     const hits=[];
@@ -2519,13 +2686,14 @@ function renderCards(){
     $('#bAll').hidden=true;
   }else{
     const shown=showAll?list:list.slice(0,20);
-    $('#listCap').textContent=showAll?'すべての原稿':'最近書いた原稿';$('#listN').textContent=showAll?total+'件':(Math.min(20,total)+'件を表示');
+    $('#listCap').textContent=showAll?'すべての原稿':c.docOrder?'原稿一覧':'最近書いた原稿';$('#listN').textContent=showAll?total+'件':(Math.min(20,total)+'件を表示');
     html=shown.map(d=>{const ti=(d.id===S.cur?titleEd.textContent:d.title)||'';return card(d,ti,esc(docText(d).slice(0,60)))}).join('')||'<div class="empty">まだ原稿がありません。「＋新規」で作ります。</div>';
-    $('#bAll').hidden=total<=20;$('#bAll').textContent=showAll?'最近の20件だけを表示':'すべての原稿を表示（'+total+'件）';
+    $('#bAll').hidden=total<=20;$('#bAll').textContent=showAll?(c.docOrder?'先頭の20件だけを表示':'最近の20件だけを表示'):'すべての原稿を表示（'+total+'件）';
   }
   $('#cards').innerHTML=html;
 }
-function card(d,ti,sn){return '<button class="card'+(d.id===S.cur?' cur':'')+'" type="button" data-id="'+d.id+'"><span class="t"><b>'+esc(ti.trim()||'（タイトルなし）')+'</b><span>'+md(d.updatedAt||d.created)+'</span></span><span class="s">'+(sn||'&nbsp;')+'</span></button>'}
+function card(d,ti,sn){return '<button class="card'+(d.id===S.cur?' cur':'')+'" type="button" aria-keyshortcuts="ArrowUp ArrowDown" data-id="'+d.id+'"><span class="t"><b>'+esc(ti.trim()||'（タイトルなし）')+'</b><span>'+md(d.updatedAt||d.created)+'</span></span><span class="s">'+(sn||'&nbsp;')+'</span></button>'}
+installListReorder($('#cards'),'.card',canReorderDocs,moveDocOrder);
 $('#cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)openDoc(b.dataset.id)});
 $('#cards').addEventListener('contextmenu',e=>{const b=e.target.closest('.card');if(!b)return;e.preventDefault();
   openMenu({x:e.clientX,y:e.clientY},[{t:'削除',danger:true,on:()=>delDlg(b.dataset.id)}])});
@@ -2578,7 +2746,7 @@ async function delDoc(id){
 function moveDoc(cid){const d=doc();if(!d||d.cat===cid)return;d.cat=cid;S.curCat=cid;touch(d);renderAllSide();save();toast('「'+S.cats.find(c=>c.id===cid).name+'」へ移しました')}
 async function switchCat(cid){
   try{await requireSaved()}catch(e){toast(e.message);return}S.curCat=cid;showAll=false;$('#q').value='';
-  const list=live().filter(d=>catOf(d)===cid).sort(byNew);
+  const list=categoryDocs(cid);
   if(list.length)showDoc(list[0].id);else newDoc();
 }
 
@@ -3203,7 +3371,7 @@ function exportGoogle(){
 /* ---------- バックアップ・ヘルプ ---------- */
 /* 共通バックアップ v1：原稿、カテゴリ、端末画像 */
 const BAK=BackupV1;
-function backupCat(x){BAK.id(x.id);BAK.str(x.name,'カテゴリ名');BAK.unique(x.rules||[],'決まりごと').forEach(y=>BAK.str(y.t,'決まりごと'));BAK.unique(x.notation||[],'表記ルール').forEach(y=>{BAK.str(y.ng,'表記');BAK.str(y.ok,'表記')});return {...BAK.clone(x),name:x.name||'カテゴリ',mode:x.mode||'g',rules:x.rules||[],notation:x.notation||[]}}
+function backupCat(x){BAK.id(x.id);BAK.str(x.name,'カテゴリ名');BAK.unique(x.rules||[],'決まりごと').forEach(y=>BAK.str(y.t,'決まりごと'));BAK.unique(x.notation||[],'表記ルール').forEach(y=>{BAK.str(y.ng,'表記');BAK.str(y.ok,'表記')});const c={...BAK.clone(x),name:x.name||'カテゴリ',mode:x.mode||'g',rules:x.rules||[],notation:x.notation||[]},order=cleanDocOrder(x.docOrder);if(order)c.docOrder=order;else delete c.docOrder;return c}
 function backupDoc(x,assets,ids,options){
   BAK.id(x.id);if(typeof x.html!=='string')BAK.fail('原稿のHTMLが不正です。');
   if(x.cat)BAK.id(x.cat);
@@ -3326,7 +3494,7 @@ async function restoreBackup(file){
       const input=await BAK.read(file,'Writer',[],VERSION),data=input.data,warnings=input.warnings,ids=[],styleReport={count:0};
       await doSave();if(!idb||saveErr==='local')BAK.fail('端末保存領域を利用できません。');
       const before=backupSignature(),owner=fuid;
-      const cs=BAK.unique(data.cats||[],'カテゴリ').map(backupCat),cp=await BAK.plan('Writer','category',cs,S.cats.map(backupCat),x=>BAK.strip(x,['id']),x=>{x.name+='（バックアップ）'});
+      const cs=BAK.unique(data.cats||[],'カテゴリ').map(backupCat),cp=await BAK.plan('Writer','category',cs,S.cats.map(backupCat),x=>BAK.strip(x,['id','docOrder']),x=>{x.name+='（バックアップ）'});
       let incoming=[];
       for(const x of BAK.arr(data.docs,'原稿')){
         if(!BAK.obj(x))BAK.fail('原稿が不正です。');
@@ -3346,6 +3514,7 @@ async function restoreBackup(file){
       const ap=await BAK.assetPlan('Writer',ids,input.assets,getBackupImage,warnings);
       incoming=incoming.map(x=>backupDoc(x,ap.map));
       const p=await BAK.plan('Writer','document',incoming,S.docs,backupCompare,x=>{x.title+='（バックアップ）'});
+      for(const c of cp.add){const order=cleanDocOrder(c.docOrder);if(order)c.docOrder=cleanDocOrder(order.map(id=>p.mapping.get(id)).filter(Boolean));}
       const remapCat=x=>{if(x.cat&&cp.mapping.has(x.cat))x.cat=cp.mapping.get(x.cat);return x};
       const hp=await V.importPlan(incomingTrash,input.history,p.mapping,(b,id)=>remapCat(backupDoc({...b,id},ap.map)),(h,target)=>{if(h.comments)return {...h,...BAK.strip(remapCat(backupDoc({...h,id:target},ap.map)),['id','updatedAt'])};h.html=BAK.safeHTML(h.html||'',ap.map);return h},warnings);
       if(!confirm(BAK.preview(p,warnings,['追加カテゴリ：'+cp.add.length+'件','追加画像：'+ap.add.size+'件','追加履歴：'+hp.history.length+'件','追加ゴミ箱：'+hp.trash.length+'件'])))return;
@@ -3441,7 +3610,7 @@ updateOwnerLock();
   if(ui){S.cur=ui.cur;S.curCat=ui.curCat}
   if(!S.cats.some(c=>c.id===S.curCat))S.curCat=S.cats[0].id;
   if(!live().length){const d=blankDoc(S.cats[0].id);d._touch=true;S.docs.push(d)}
-  if(!doc())S.cur=(live().filter(d=>catOf(d)===S.curCat).sort(byNew)[0]||live().sort(byNew)[0]).id;
+  if(!doc())S.cur=(categoryDocs(S.curCat)[0]||live().sort(byNew)[0]).id;
   applyPrefs();showDoc(S.cur);
   if(!idb){saveErr='local';updateSave();toast('このブラウザでは端末に保存できません。アプリを閉じる前に緊急退避してください。',null,8000)}
   initFirebase();
