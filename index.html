@@ -662,6 +662,32 @@ function createWritingSettingsMenu(o){
 :root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3){text-decoration:none}
 :root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3)::spelling-error{text-decoration:none}
 :root :is(.history-v2-dialog,.writing-history-panel) :is(h2,h3)::grammar-error{text-decoration:none}
+/* Menu dividers: separate unlike actions once; never frame action rows. */
+:root :is(.writing-settings-menu .wsm-separator,.mm .msep,#menus .toolbar-menu .hr2){
+  height:1px;flex:0 0 1px;background:var(--wu-hair)
+}
+:root :is(.writing-settings-menu .wsm-separator,.mm .msep,#menus .toolbar-menu .hr2):is(:first-child,:last-child){display:none}
+:root :is(.writing-settings-menu .wsm-separator+.wsm-separator,.mm .msep+.msep,#menus .toolbar-menu .hr2+.hr2){display:none}
+:root #ctxMenu hr{border:0;border-top:1px solid var(--wu-hair)}
+/* Legacy sheet action groups: only the boundary BETWEEN groups gets a line. */
+:root .sheet.wu-action-menu{gap:12px}
+:root :is(.sheet.wu-action-menu,.sheet.writing-history-panel)>.lst{border:0;margin:0;padding:0;gap:0}
+:root :is(.sheet.wu-action-menu,.sheet.writing-history-panel)>.lst>.li{border:0}
+:root .sheet.writing-history-panel>.lst>.li+.li{border-top:1px solid var(--wu-hair)}
+:root .sheet.wu-action-menu>.lst+.lst{border-top:1px solid var(--wu-hair);padding-top:6px}
+:root .sheet.wu-action-menu>.lst>.li+.li::before{display:none}
+/* Single-purpose choices (including PDF options) do not need data-row separators. */
+:root .modal .plist:is(.kind-list,.pick-list)>.prow::before{content:none}
+:root .modal .pgroup:has(>.plist.pick-list)>h3{border:0;padding-bottom:0}
+:root .sheet>.pick.plist,:root .sheet>.pick.plist>button,:root .sheet>.pick.plist>.newcat.addrow{border:0}
+:root .sheet>.pick.plist>button+.newcat.addrow{border:0;border-top:1px solid var(--wu-hair)}
+/* Distinct records: one light line between records, never an outside frame. */
+:root .sheet>:is(.clist,.alist),:root .sheet.wu-history-menu>.vlist{border:0}
+:root .sheet .clist .crow,:root .sheet .alist .arow,:root .sheet .clist .newcat.addrow,
+:root .sheet.wu-history-menu .vlist>:is(.vrow,.li){border:0}
+:root .sheet .clist .crow+.crow,:root .sheet .alist .arow+.arow,
+:root .sheet .clist:has(.crow) .newcat.addrow,
+:root .sheet.wu-history-menu .vlist>.vrow:not(:first-child){border-top:1px solid var(--wu-hair)}
 </style>
 </head>
 <body>
@@ -1315,7 +1341,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.41.19';
+const VERSION='1.41.20';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
