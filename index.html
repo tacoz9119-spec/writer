@@ -22,7 +22,7 @@
    LAYOUT: 帯55px＋左パネル245px＋ページ（幅いっぱい）＋右パネル（コメント）220〜245px（画面幅に応じて切り替え） */
 :root{
   --desk:#E6E9E9;--paper:#FCFCFB;--bar:#F5F6F6;--edge:#CDD2D3;--rule:#8E9597;--rule-soft:#D3D7D8;
-  --ink:#1D2224;--muted:#5C6668;--accent:#B23F27;--caret:#2563EB;--pill:#ECEFEF;--pillh:#DDE2E3;
+  --ink:#1D2224;--muted:#5C6668;--accent:#B23F27;--caret:#2563EB;--pill:var(--wu-hover);--pillh:#DDE2E3;
   --hit:rgba(214,168,30,.30);--lintsel:rgba(178,63,39,.16);--hitcur:rgba(214,168,30,.62);--hitline:#D6A81E;--link:#1D4FB8;--scrim:rgba(20,26,28,.42);
   --shadow:0 1px 2px rgba(30,38,40,.10),0 6px 18px rgba(30,38,40,.07);
   --f-ui:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
@@ -30,12 +30,12 @@
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]):not(.ap-light){
   --desk:#131718;--paper:#1E2325;--bar:#181D1E;--edge:#343C3E;--rule:#737B7E;--rule-soft:#394043;
-  --ink:#E7E4DD;--muted:#98A2A4;--accent:#E5835F;--caret:#6EA8FE;--pill:#232A2C;--pillh:#30393B;
+  --ink:#E7E4DD;--muted:#98A2A4;--accent:#E5835F;--caret:#6EA8FE;--pill:var(--wu-hover);--pillh:#30393B;
   --hit:rgba(232,190,60,.26);--lintsel:rgba(229,131,95,.24);--hitcur:rgba(232,190,60,.55);--hitline:#C9A33A;--link:#8DB6FF;--scrim:rgba(0,0,0,.55);
   --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);color-scheme:dark}}
 :root[data-theme=dark]:not(.ap-light),:root.ap-dark{
   --desk:#131718;--paper:#1E2325;--bar:#181D1E;--edge:#343C3E;--rule:#737B7E;--rule-soft:#394043;
-  --ink:#E7E4DD;--muted:#98A2A4;--accent:#E5835F;--caret:#6EA8FE;--pill:#232A2C;--pillh:#30393B;
+  --ink:#E7E4DD;--muted:#98A2A4;--accent:#E5835F;--caret:#6EA8FE;--pill:var(--wu-hover);--pillh:#30393B;
   --hit:rgba(232,190,60,.26);--lintsel:rgba(229,131,95,.24);--hitcur:rgba(232,190,60,.55);--hitline:#C9A33A;--link:#8DB6FF;--scrim:rgba(0,0,0,.55);
   --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);color-scheme:dark}
 html.fs-s{--fs:15px}html.fs-l{--fs:18px}
@@ -56,7 +56,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .tab:hover:not(.on){color:var(--ink)}
 .ib{width:32px;height:32px;border:0;border-radius:4px;background:transparent;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:0 0 32px}
 .ib svg{width:18px;height:18px}
-.ib:hover:not(:disabled),.tb:hover,.tb[aria-expanded=true]{background:var(--pillh)}
+.ib:hover:not(:disabled),.tb:hover,.tb[aria-expanded=true]{background:var(--wu-hover)}
 .ib:disabled{opacity:.35;cursor:default}
 .ib.on{background:var(--pill);color:var(--ink)}
 .tb{height:32px;border:0;border-radius:4px;background:transparent;font-size:13px;padding:0 10px}
@@ -228,7 +228,7 @@ body.no-manuscript #bar :is(#heads,#mG,#mN,#bUndo,#bRedo,#bBold,#bStrike,#bUl,#b
 #ed h4{font-size:1em;margin:1.2em 0 .4em;line-height:1.6}
 #ed ul,#ed ol{margin:0 0 1.1em;padding-left:1.5em}
 #ed blockquote{margin:0 0 1.1em;padding:2px 0 2px 16px;border-left:3px solid var(--edge);color:var(--muted)}
-#ed a{color:var(--link)}
+#ed a{color:var(--wu-link)}
 #ed a[href]{cursor:pointer}
 #ed hr{border:0;border-top:1px solid var(--rule);margin:1.6em 0}
 #ed table{border-collapse:collapse;width:100%;margin:0 0 1.1em}
@@ -764,6 +764,27 @@ function createWritingSettingsMenu(o){
 :root .wu-owner-gate #syncOwnerFreshStatus:empty{display:none}
 /* Never override visibility controlled by the protection flow. */
 :root .wu-owner-gate[hidden],:root .wu-owner-gate [hidden]{display:none!important}
+
+/* Series UI polish: semantic palette and system typography; never editor geometry. */
+:root,:root.ap-light{
+  --wu-ui-font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
+  --wu-font:var(--wu-ui-font);
+  --wu-hover:#F0F1F1;--wu-selected:#E6E9E9;--wu-link:#1D4FB8;--wu-toolbar:#F5F6F6;--wu-action:#B23F27;
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]):not(.ap-light){
+  --wu-hover:#262C2E;--wu-selected:#2C3335;--wu-link:#8DB6FF;--wu-toolbar:#181D1E;--wu-action:#E5835F;
+}}
+:root[data-theme="dark"]:not(.ap-light),:root.ap-dark{
+  --wu-hover:#262C2E;--wu-selected:#2C3335;--wu-link:#8DB6FF;--wu-toolbar:#181D1E;--wu-action:#E5835F;
+}
+/* Hover is distinct from the current/expanded state. */
+:root :is(#bSet,#bDocs,#bMore,#bMan,#bDoc,#bLook,button[data-act="open-settings"])[aria-expanded="true"],
+:root :is(.writing-settings-menu .wsm-item,#topMenu .mrow,#subMenu .mrow,#menus .menu.toolbar-menu .mi):is([aria-expanded="true"],.open){background:var(--wu-selected)}
+</style>
+<style id="app-visual-style">
+/* The manuscript page retains its existing font, spacing and print styling. */
+:root .card.cur,:root .lint.on,:root #lints .proof-item.on,:root .ib.on,:root .hrow2.on{background:var(--wu-selected)}
+:root .tb[aria-expanded=true],:root .menu .mi.open{background:var(--wu-selected)}
 </style>
 </head>
 <body>
@@ -1414,7 +1435,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.42.8';
+const VERSION='1.42.9';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
