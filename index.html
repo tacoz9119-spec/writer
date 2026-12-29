@@ -1414,7 +1414,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.42.6';
+const VERSION='1.42.7';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1466,9 +1466,9 @@ function sampleState(){
     memos:[{id:uid(),t:'メモタブの「この原稿のメモ」の例です。構成案のURLや取材メモを置きます。'}],
     comments:{[cm]:{t:'コメントは書き出しには含まれません。',at:now()}},
     html:'<p>この原稿は使い方のサンプルです。読み終えたら、「原稿」メニューから削除できます。ログインしてほかの端末の原稿が届くと、手を入れていないこの原稿は自動で片付きます。</p>'+
-    '<h2>見出しを付ける</h2><p>上の帯の「H1」〜「H4」で見出しにします。もう一度押すと本文に戻ります。<span class="cm" data-c="'+cm+'">noteを選ぶと、ボタンが「大見出し」「小見出し」に変わります。</span></p>'+
-    '<h3>書式を付ける</h3><ul><li><b>太字</b>は⌘B、リンクは⌘K</li><li>行の頭に「- 」で箇条書き、「1. 」で番号付きリスト</li><li>引用・表・コメントは、帯のアイコンから</li></ul>'+
-    '<h2>画像を入れる</h2><p>帯の画像のアイコン、貼り付け、ドラッグで入れられます。画像はこの端末の中だけに保存し、ほかの端末では名前だけが表示されます。</p>'+
+    '<h2>見出しを付ける</h2><p>ツールバーの「H1」〜「H4」で見出しにします。もう一度押すと本文に戻ります。<span class="cm" data-c="'+cm+'">noteを選ぶと、ボタンが「大見出し」「小見出し」に変わります。</span></p>'+
+    '<h3>書式を付ける</h3><ul><li><b>太字</b>は⌘B、URLは自動でリンク化しクリックするとブラウザで開きます。選択した文字にリンクを付けるには⌘K</li><li>行の頭に「- 」で箇条書き、「1. 」で番号付きリスト</li><li>引用・表・コメントは、ツールバーのアイコンから</li></ul>'+
+    '<h2>画像を入れる</h2><p>ツールバーの画像アイコン、貼り付け、ドラッグで入れられます。画像ファイルはこの端末に保存し、ほかの端末では画像枠を押して再登録できます。</p>'+
     '<h2>書き出す</h2><p>「原稿」メニューから、Googleドキュメント用・note用にコピーし、テキストやPDFで書き出せます。</p>'};
   return {cats:[c1],docs:[d],cur:d.id,curCat:c1.id};
 }
@@ -3539,7 +3539,7 @@ const settingsMenu=createWritingSettingsMenu({
   anchor:()=>$('#bMore'),locked:ownerLocked,theme:()=>S.prefs.theme||'auto',
   setTheme:v=>{S.prefs.theme=v;applyPrefs();save()},
   backup:saveBackup,restore:()=>{$('#fileBk').value='';$('#fileBk').click()},
-  trash:()=>V.showTrash().catch(V.err),rescue:rescueLocal,rescueLabel:'編集中の原稿を緊急退避',
+  trash:()=>V.showTrash().catch(V.err),rescue:rescueLocal,rescueLabel:'端末データを緊急退避',
   sync:syncDlg,help:helpDlg
 });
 $('#bMore').addEventListener('click',e=>{closeMenus();settingsMenu.toggle(e.detail===0)});
@@ -3648,7 +3648,7 @@ function convert(mdown){
   return out.join('\n').replace(/\n{3,}/g,'\n\n').trim()+'\n';
 }
 function missingCount(){return [...ed.querySelectorAll('figure.im')].filter(f=>!imgBlob.has(f.dataset.img)).length}
-function exportNote(){const t=convert(true);copyText(t,'note用のMarkdownをコピーしました。noteのタイトル欄には、タイトルを別に入れてください')}
+function exportNote(){const t=convert(true);copyText(t,'note用にコピーしました。タイトルはnoteのタイトル欄に入力してください')}
 function exportText(){
   const name=(titleEd.textContent.trim()||'無題').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').slice(0,80)+'.txt';
   BAK.download(name,new Blob([convert(false)],{type:'text/plain;charset=utf-8'}));toast('テキストを書き出しました。');
@@ -3777,7 +3777,7 @@ function rescueLocal(){
   try{
     const data=rescueSnapshot(),raw=JSON.stringify(data,null,2);
     if(!data.docs.length&&!data.cats.length){toast('退避できるデータはありません。');return}
-    if(!confirm('現在メモリ上にある原稿（'+data.docs.length+'件）とタグ・ルールセットをJSONファイルに緊急退避します。\n画像実体（画像名・参照のみ保持）、履歴・ゴミ箱・端末固有の設定・クラウドにしかない原稿は含みません。通常のバックアップではありません。\n復旧後に「バックアップから読み込む」で追加できます。画像の再選択が必要になる場合があります。既存データは置き換えません。\n退避ファイルを保存しますか？'))return;
+    if(!confirm('現在アプリに読み込まれている原稿（'+data.docs.length+'件）とタグ・ルールセットをJSONファイルに緊急退避します。\n画像ファイル（参照情報のみ保持）、履歴・ゴミ箱・端末固有の設定・クラウドにしかない原稿は含みません。通常のバックアップではありません。\n復旧後に「バックアップから読み込む」で追加できます。画像の再選択が必要になる場合があります。既存データは置き換えません。\n退避ファイルを保存しますか？'))return;
     if(ownerLocked())return;
     BAK.download(BAK.filename('Writer').replace('-backup-','-編集中データ退避-'),new Blob([raw],{type:'application/json'}));
     toast('退避ファイルを作成しました。保存先をご確認ください。',null,5000);
@@ -3787,7 +3787,7 @@ $('#rescueNow').addEventListener('click',rescueLocal);
 
 async function saveBackup(){
   try{
-    await doSave();if(saveErr==='local')BAK.fail('原稿を端末に保存できません。「編集中の原稿を緊急退避」をお使いください。');
+    await doSave();if(saveErr==='local')BAK.fail('原稿を端末に保存できません。「端末データを緊急退避」をお使いください。');
     const warnings=[],vault=await V.backup(),hs=vault.history,ids=[];
     for(const t of vault.trash)BAK.safeHTML(t.body.html,null,ids,{preserveStyle:true});
     const docs=live().filter(x=>!x.sample).map(x=>backupDoc(archiveLink(x),null,ids,{preserveStyle:true}));
@@ -3831,7 +3831,7 @@ async function restoreBackup(file){
       const p=await BAK.plan('Writer','document',incoming,S.docs,backupCompare,x=>{x.title+='（バックアップ）'});
       for(const c of cp.add){const order=cleanDocOrder(c.docOrder);if(order)c.docOrder=cleanDocOrder(order.map(id=>p.mapping.get(id)).filter(Boolean));}
       const hp=await V.importPlan(incomingTrash,input.history,p.mapping,(b,id)=>remapCat(backupDoc({...b,id},ap.map)),(h,target)=>{if(h.comments)return {...h,...BAK.strip(remapCat(backupDoc({...h,id:h.doc},ap.map)),['id','updatedAt'])};h.html=BAK.safeHTML(h.html||'',ap.map);if(h.management){h.management=validateLink(h.management);h.management={tags:h.management.tags.map(mapRef),ruleSet:mapRef(h.management.ruleSet)}}return h},warnings);
-      if(!confirm(BAK.preview(p,warnings,['追加タグ・ルールセット情報：'+cp.add.length+'件','追加画像：'+ap.add.size+'件','追加履歴：'+hp.history.length+'件','追加ゴミ箱：'+hp.trash.length+'件'])))return;
+      if(!confirm(BAK.preview(p,warnings,['追加タグ・ルールセット情報：'+cp.add.length+'件','追加履歴：'+hp.history.length+'件','追加ゴミ箱：'+hp.trash.length+'件'])))return;
       if(backupSignature()!==before||owner!==fuid)BAK.fail('準備中にデータまたはアカウントが変わりました。');
       const records=p.add.map(x=>({...BAK.strip(x,['management']),dirty:true,remoteAt:0,rparts:0,deleted:false,updatedAt:now()}));
       const catsNext=withLinks([...S.cats,...cp.add],p.add.map(x=>({id:x.id,...x.management}))),catalogChanged=!AS.equal(S.cats,catsNext),
@@ -3849,7 +3849,7 @@ async function restoreBackup(file){
       }catch(e){await undo().catch(()=>{});throw e}
       records.forEach(recordStore.remember);S.docs.push(...records);if(catalogChanged){S.cats=catsNext;catsMeta=cm;catsKnown=catRecord(catsNext,cm)}
       $('#scrim').hidden=true;$('#scrim').innerHTML='';if(!doc()&&records.length)showDoc(records[0].id);else renderAllSide();schedulePush(500);
-      toast(records.length+'件の原稿、'+hp.history.length+'件の履歴、'+ap.add.size+'件の画像を追加しました（重複'+p.skip.length+'件）',null,5000);
+      toast(records.length+'件の原稿、'+hp.history.length+'件の履歴を追加しました（重複'+p.skip.length+'件）',null,5000);
     })
   }catch(e){toast('読み込めません：'+e.message,null,7000)}
 }
@@ -3869,7 +3869,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[["原稿一覧","原稿は更新日時（新しい順・古い順）またはタイトル（昇順・降順）で並べ替え。タグで絞り込み、タイトル・本文を検索。タグは原稿一覧に表示。選択中の原稿の「＋タグ」で付与・解除、新規タグを作成。「タグを管理」で名称変更・削除。gdoc・noteは執筆モードに連動。新規作成は原稿メニューから"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","URLは入力後または貼り付け時に自動でリンク化。クリックでブラウザを開く。⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像名は画像のダブルクリックまたは右クリックメニューで変更。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["メモ","メモタブで原稿ごとのメモを登録。Shift＋Enterで改行。書き出しには含めない"],["校正・ルール","校正で検出した箇所を本文に波線で表示。校正タブでルールセットを管理し、原稿ごとに選択。執筆ルールは確認用（Shift＋Enterで改行）、表記ルールは自動検出用。ルールの順序は編集欄の上へ・下へで変更"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・タグ・ルールセット・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
+  const rows=[["原稿一覧","新規作成は原稿メニューから。原稿一覧の「並び順」で更新日時（新しい順・古い順）またはタイトル（昇順・降順）を選択。「すべての原稿」からタグで絞り込み、タイトル・本文を検索。選択中の原稿の「＋タグ」で付与・解除・新規タグの作成。「タグを管理」で名称変更・削除。gdoc・noteは執筆モードに連動する固定タグ（削除不可）"],["見出し","ツールバーのH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線はツールバーのアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","URLは入力後または貼り付け時に自動でリンク化。クリックでブラウザを開く。⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","ツールバーのアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","ツールバーのアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像名は画像のダブルクリックまたは右クリックメニューで変更。画像がない端末では画像枠を押して画像を選び、再登録"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["メモ","メモタブで原稿ごとのメモを登録。Shift＋Enterで改行。書き出しには含めない"],["校正・ルール","標準の校正（句読点・助詞・表記ゆれなど）はルールセットなしでも行う。校正タブでルールセットを管理・選択し、「適用しない」で解除。執筆ルールは確認用（Shift＋Enterで改行）、表記ルールは自動検出用。検出箇所は本文に波線で表示。ルールの順序は編集欄の上へ・下へで変更"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・タグ・ルールセット・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は同期しない"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定の「データ管理」→「ゴミ箱」から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定の「バックアップ」からJSON形式で保存・読み込み。原稿・タグ・ルールセット・履歴・ゴミ箱も保存対象。画像ファイルは対象外"],["緊急退避","端末保存に失敗したときは、設定の「データ管理」→「端末データを緊急退避」から読み込み済みの原稿をJSON形式で退避。履歴・ゴミ箱・画像ファイルは対象外"]];
   const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
   dl.el.querySelector('.x').onclick=()=>{dl.close();settingsMenu.back('help')};
 }

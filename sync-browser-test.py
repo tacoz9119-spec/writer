@@ -211,7 +211,7 @@ with sync_playwright() as p:
     page.route(base+'/index.html',lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=instrumented))
     load();ev('T.start(null)');ev('T.flush()')
     initial_status=ev('T.status()');assert initial_status['text']=='最新の版を確認中…',initial_status
-    menu=ev('T.menu()');assert '以前の版' in menu and all(x not in menu for x in ['バックアップを保存','バックアップから読み込む','画像データを読み込む','ゴミ箱','編集中の原稿を緊急退避']),menu
+    menu=ev('T.menu()');assert '以前の版' in menu and all(x not in menu for x in ['バックアップを保存','バックアップから読み込む','画像データを読み込む','ゴミ箱','端末データを緊急退避']),menu
     ev("T.cloudSeed('first','first body')");ev("T.cloudSeed('second','second body')");ev("T.cloudCats('remote rules')")
     ev("T.readFail('_cats',true)");ev("T.readFail('first',true)");ev("T.hold('second')")
     ev("T.notify([],[],{fromCache:true})")
@@ -349,14 +349,14 @@ with sync_playwright() as p:
     assert round(sub.bounding_box()['width'])==round(menu.bounding_box()['width'])==276,sub.bounding_box()
     assert sub.locator('.wsm-label').evaluate_all("es=>es.every(e=>{const r=document.createRange();r.selectNodeContents(e);const a=[...r.getClientRects()];return a.length>0&&Math.max(...a.map(x=>x.top))-Math.min(...a.map(x=>x.top))<1&&e.scrollWidth<=e.clientWidth+1})")
     assert sub.get_by_role('menuitem',name='ゴミ箱',exact=True).is_visible()
-    assert sub.get_by_role('menuitem',name='編集中の原稿を緊急退避',exact=True).is_visible()
+    assert sub.get_by_role('menuitem',name='端末データを緊急退避',exact=True).is_visible()
     assert sub.get_by_role('menuitem',name='画像データを書き出す',exact=True).count()==0
     assert sub.get_by_role('menuitem',name='画像データを読み込む',exact=True).count()==0
     page.keyboard.press('Escape')
     menu.get_by_role('menuitem',name='ヘルプ',exact=True).click()
     help_table=page.locator('.common-help-table')
     help_table.wait_for(state='visible')
-    assert '設定からJSON形式' in help_table.inner_text()
+    assert '設定の「バックアップ」からJSON形式' in help_table.inner_text()
     assert re.search(r'Version \d+\.\d+\.\d+',help_table.locator('..').inner_text()) is None
     help_style=help_table.evaluate("t=>{const p=t.parentElement,a=getComputedStyle(p),h=getComputedStyle(p.querySelector('h2')),first=getComputedStyle(t.querySelector('th')),last=getComputedStyle(t.querySelector('tr:last-child td'));return {width:Math.round(p.getBoundingClientRect().width),padding:a.padding,gap:a.gap,title:h.fontSize,weight:h.fontWeight,line:first.borderBottomWidth,color:first.borderBottomColor,last:last.borderBottomWidth,cellPadding:first.paddingTop}}")
     assert help_style=={'width':960,'padding':'20px','gap':'12px','title':'18px','weight':'400','line':'1px','color':help_style['color'],'last':'0px','cellPadding':'9px'} and help_style['color'] in ('rgb(230, 233, 233)','rgb(44, 51, 53)'),help_style
