@@ -487,7 +487,7 @@ with sync_playwright() as p:
     rescued=next(x for x in data['docs'] if x['id']=='item')
     assert rescued['title']=='最新版の題名' and '最新版の本文' in rescued['html'] and 'image-fixture' in rescued['html'],rescued
     assert rescued['memos']==[{'id':'m1','t':'未保存メモ'}] and rescued['comments']['c1']['t']=='未保存コメント'
-    assert data['cats'][0]['notation'][0]['ok']=='OK' and '画像実体' in dialogs[-1]
+    assert data['cats'][0]['notation'][0]['ok']=='OK' and '画像ファイル（参照情報のみ保持）' in dialogs[-1]
     assert ev('T.rows()')==old and ev('T.rawDocs()')==durable and ev('T.calls()')==calls and ev('T.catState()')==cats
     assert ev('T.status().text')=='端末に保存できません' and not errors,errors
     c.close()
