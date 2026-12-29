@@ -16,19 +16,19 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: tacoz9119-spec/hongaki
-          ref: f6f500e5779fcdac23449bddbc3825e0ecc79c40
+          ref: 77ed6a059307b15b94bb2c367152ff841d1139ff
           path: hongaki
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: tacoz9119-spec/bunpitu
-          ref: ded64151b5c6c6ad6faa1e1f2127106fa261d656
+          ref: 419c81193d40af696805ec81552184847074daf5
           path: bunpitu
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: tacoz9119-spec/writer
-          ref: fba9a0a3e2e0ce403f002191206e40a3cf03b28e
+          ref: c2c55bf2ecb525355db58a736a01f10dc382c6c1
           path: writer
           persist-credentials: false
       - name: Test form layout and actions (installed Chrome)
