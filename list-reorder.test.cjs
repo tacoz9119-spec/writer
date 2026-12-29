@@ -184,3 +184,23 @@ test('gdoc fixed label everywhere, existing reserved-name tags remain separate w
  assert.match(html,/<button[^>]*id="mG"[^>]*>gdoc<\/button>/);
  assert.equal((html.match(/G_Doc/g)||[]).length,1);
 });
+
+test('automatic links preserve text, punctuation, existing manual links and editing caret',()=>{
+ const src=html.slice(html.indexOf('let pendingURLNode=null;'),html.indexOf("ed.addEventListener('blur',()=>{if(finishPendingURL())"));
+ const escape=html.match(/const esc=s=>[^\n]+/)[0];
+ const frag=()=>({children:[],appendChild(x){this.children.push(x)}});
+ const el=()=>({...frag(),setAttribute(k,v){this[k]=v}});
+ const sel={setBaseAndExtent(a,ao,f,fo){Object.assign(this,{anchorNode:a,anchorOffset:ao,focusNode:f,focusOffset:fo})}};
+ const ctx=vm.createContext({URL,document:{createDocumentFragment:frag,createElement:el,createTextNode:v=>({nodeType:3,nodeValue:v})},getSelection:()=>sel,ed:{contains:()=>true}});
+ vm.runInContext(escape+'\n'+src,ctx);
+ const urls=t=>Array.from(ctx.plainURLParts(t),p=>p.url);
+ assert.deepEqual(urls('参照：https://example.com/a(b)。 https://example.org?q=1&b=2, javascript:alert(1)'),['https://example.com/a(b)','https://example.org?q=1&b=2']);
+ assert.deepEqual(urls('(https://example.com/a). http://'),['https://example.com/a']);
+ assert.equal(ctx.linkPastedText('<x> https://example.com/?a=1&b=2'),'&lt;x&gt; <a href="https://example.com/?a=1&amp;b=2">https://example.com/?a=1&amp;b=2</a>\u200b');
+ const node=(s,blocked=false)=>({nodeType:3,nodeValue:s,parentElement:{closest:()=>blocked?{}:null},replaceWith(f){this.replacement=f}});
+ let n=node('https://example.com ');Object.assign(sel,{anchorNode:n,focusNode:n,anchorOffset:n.nodeValue.length,focusOffset:n.nodeValue.length});
+ assert(ctx.linkPlainNode(n,true));assert.equal(n.replacement.children[0].href,'https://example.com');assert.equal(sel.anchorNode.nodeValue,' ');assert.equal(sel.anchorOffset,1);
+ n=node('https://example.com');assert.equal(ctx.linkPlainNode(n,true),false);Object.assign(sel,{anchorNode:n,focusNode:n,anchorOffset:n.nodeValue.length,focusOffset:n.nodeValue.length});
+ assert(ctx.linkPlainNode(n));assert.equal(sel.anchorNode.nodeValue,'\u200b');
+ assert.equal(ctx.linkPlainNode(node('https://example.com',true)),false);
+});
