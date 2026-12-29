@@ -149,7 +149,7 @@ test('tag display wraps all labels, only the selected manuscript has an add cont
  f.ctx.setLink(f.docs[0],{tags:['a','t','x'],ruleSet:'a'});
  const selected=f.ctx.card(f.docs[0],'原稿','本文'),other=f.ctx.card(f.docs[1],'別の原稿','本文');
  assert.match(selected,/^<div class="card cur"/);assert.equal((selected.match(/class="doc-tag"/g)||[]).length,4);
- assert.match(selected,/G_Doc/);assert.match(selected,/&lt;取材&gt;&amp;/);
+ assert.match(selected,/gdoc/);assert.match(selected,/&lt;取材&gt;&amp;/);
  assert.match(selected,/<\/button><div class="tagline">/);assert.match(selected,/class="tag-add"/);
  assert.match(other,/class="doc-tag">note<\/span>/);assert.doesNotMatch(other,/class="tag-add"/);
  const menu=f.ctx.filterMenuItems();
@@ -157,9 +157,30 @@ test('tag display wraps all labels, only the selected manuscript has an add cont
  assert.equal(f.ctx.sortMenuItems().filter(x=>!x.sep).length,4);
  assert.match(html,/id="sortBtn"/);assert.doesNotMatch(html,/id="editTags"/);
  const counts=f.ctx.tagCounts();
- assert.equal(counts.get('mode:G_Doc'),2);assert.equal(counts.get('mode:note'),1);
+ assert.equal(counts.get('mode:gdoc'),2);assert.equal(counts.get('mode:note'),1);
  assert.equal(counts.get('tag:a'),1);assert.equal(counts.get('tag:t'),1);
  f.docs[0].deleted=true;
- assert.equal(f.ctx.tagCounts().get('mode:G_Doc'),1);
+ assert.equal(f.ctx.tagCounts().get('mode:gdoc'),1);
  assert.equal(f.ctx.tagCounts().get('tag:a'),undefined);
+});
+
+test('gdoc fixed label everywhere, existing reserved-name tags remain separate without rewriting legacy data',()=>{
+ const f=managementFixture();
+ const legacy={id:'old-g',name:'G_Doc',rules:[]},custom={id:'custom-g',kind:'tag',name:'gdoc'},modern={id:'old-custom-label',kind:'tag',name:'G_Doc'};
+ f.S.cats.push(legacy,custom,modern);
+ const before=json(f.S.cats);
+ assert.equal(f.run("tagName(S.cats.find(c=>c.id==='old-g'))"),'gdoc（旧カテゴリ）');
+ assert.equal(f.run("tagName(S.cats.find(c=>c.id==='custom-g'))"),'gdoc（任意タグ）');
+ assert.equal(f.run("tagName(S.cats.find(c=>c.id==='old-custom-label'))"),'gdoc（任意タグ）');
+ assert.equal(f.run("isReservedTagName('gdoc')"),true);
+ assert.equal(f.run("isReservedTagName('G_Doc')"),true);
+ assert.equal(f.run("isReservedTagName('note')"),true);
+ assert.equal(f.run("isReservedTagName('取材')"),false);
+ const menu=f.ctx.filterMenuItems();
+ assert.equal(menu.filter(x=>x.t==='gdoc').length,1);assert(!menu.some(x=>x.t==='G_Doc'));
+ menu.find(x=>x.t==='gdoc').on();
+ assert.equal(f.ctx.filterCaption(),'gdoc');assert.deepEqual(f.ids(),['empty','old']);
+ assert.deepEqual(json(f.S.cats),before);
+ assert.match(html,/<button[^>]*id="mG"[^>]*>gdoc<\/button>/);
+ assert.equal((html.match(/G_Doc/g)||[]).length,1);
 });
