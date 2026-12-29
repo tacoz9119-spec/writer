@@ -39,7 +39,7 @@ with sync_playwright() as p:
                 if touch:assert m['guard']=='fixed' and m['guardHeight']=='1px' and m['guardEvents']=='none',m
                 print(f'PASS {w}px {mode}: {m}',flush=True)
             page.locator('#bMore').click()
-            assert page.locator('.writing-settings-menu').is_visible()
+            assert page.locator('.writing-settings-menu:visible').count()>=1
             page.keyboard.press('Escape')
         assert not errors,errors
         c.close()
