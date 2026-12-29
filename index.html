@@ -1420,7 +1420,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.42.0';
+const VERSION='1.42.1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2688,13 +2688,26 @@ const textCache=new Map();
 function docText(d){if(d.id===S.cur)return bodyText(ed);let t=textCache.get(d.id);if(t==null){const x=document.createElement('div');x.innerHTML=d.html||'';t=bodyText(x);textCache.set(d.id,t)}return t}
 /* Retain former manual order data in the legacy envelope; it is no longer used for display. */
 function cleanDocOrder(value){return Array.isArray(value)?[...new Set(value.filter(id=>typeof id==='string'&&id.length>0))]:null}
-let showAll=false,filterMode='',filterTags=new Set(),titleSort=false;
+let showAll=false,filterMode='',filterTags=new Set(),sortOrder='updated-desc';
+function compareDocs(a,b){
+  if(sortOrder==='updated-asc')return byNew(b,a);
+  if(sortOrder==='title-asc'||sortOrder==='title-desc'){
+    const order=(a.title||'').localeCompare(b.title||'','ja');
+    return (sortOrder==='title-desc'?-order:order)||byNew(a,b);
+  }
+  return byNew(a,b);
+}
 function filteredDocs(){
   const active=[...filterTags].filter(id=>tagBy(id));
   return live().filter(d=>(!filterMode||(d.mode||'g')===filterMode)&&active.every(id=>docTags(d).includes(id)))
-    .sort(titleSort?(a,b)=>(a.title||'').localeCompare(b.title||'','ja')||byNew(a,b):byNew);
+    .sort(compareDocs);
 }
 function filterDocs(chg){chg();showAll=false;renderCards()}
+function sortMenuItems(){
+  const item=(t,v)=>({t,chk:sortOrder===v,on:()=>filterDocs(()=>{sortOrder=v})});
+  return [item('更新日時（新しい順）','updated-desc'),item('更新日時（古い順）','updated-asc'),
+    {sep:1},item('タイトル（昇順）','title-asc'),item('タイトル（降順）','title-desc')];
+}
 function filterCaption(){
   const names=[...(filterMode?[filterMode==='n'?'note':'G_Doc']:[]),...[...filterTags].map(id=>tagBy(id)).filter(Boolean).map(tagName)];
   return names.join('・')||'すべての原稿';
@@ -2773,7 +2786,7 @@ $('#catBtn').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
   {t:'G_Doc',chk:filterMode==='g',on:()=>filterDocs(()=>{filterMode=filterMode==='g'?'':'g'})},
   {t:'note',chk:filterMode==='n',on:()=>filterDocs(()=>{filterMode=filterMode==='n'?'':'n'})},
   ...tags().map(x=>({t:tagName(x),chk:filterTags.has(x.id),on:()=>filterDocs(()=>filterTags.has(x.id)?filterTags.delete(x.id):filterTags.add(x.id))})),
-  {sep:1},{t:'並び順',sub:[{t:'更新日時順',chk:!titleSort,on:()=>filterDocs(()=>titleSort=false)},{t:'タイトル順',chk:titleSort,on:()=>filterDocs(()=>titleSort=true)}]},
+  {sep:1},{t:'並び順',sub:sortMenuItems()},
   {t:'タグを管理',on:()=>manageCatalog('tag')}
 ],e.detail===0));
 function editTags(d,pending=null){
@@ -3776,7 +3789,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[["原稿一覧","原稿は更新日時順またはタイトル順。タグで絞り込み、タイトル・本文を検索。タグは原稿ごとに編集し、G_Doc・noteは執筆モードに連動。新規作成は原稿メニューから"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・ルール","校正で検出した箇所を本文に波線で表示。校正タブでルールセットを管理し、原稿ごとに選択。執筆ルールは確認用、表記ルールは自動検出用。ルールの順序は編集欄の上へ・下へで変更"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・タグ・ルールセット・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
+  const rows=[["原稿一覧","原稿は更新日時（新しい順・古い順）またはタイトル（昇順・降順）で並べ替え。タグで絞り込み、タイトル・本文を検索。タグは原稿ごとに編集し、G_Doc・noteは執筆モードに連動。新規作成は原稿メニューから"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・ルール","校正で検出した箇所を本文に波線で表示。校正タブでルールセットを管理し、原稿ごとに選択。執筆ルールは確認用、表記ルールは自動検出用。ルールの順序は編集欄の上へ・下へで変更"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・タグ・ルールセット・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
   const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
   dl.el.querySelector('.x').onclick=()=>{dl.close();settingsMenu.back('help')};
 }

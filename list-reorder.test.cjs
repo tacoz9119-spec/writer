@@ -59,7 +59,7 @@ const json=x=>JSON.parse(JSON.stringify(x));
 function managementFixture(){
  const S={cats:[{id:'cat-default',name:'未分類',rules:[]},{id:'a',name:'A',rules:[{id:'ra',t:'check'}],notation:[],docOrder:['old','new']},{id:'b',name:'B',rules:[],notation:[{id:'rb',ng:'NG',ok:'OK'}]},{id:'t',name:'tag only',kind:'tag',rules:[]},{id:'r',name:'set only',kind:'rules',rules:[]}]};
  const docs=[{id:'old',cat:'a',mode:'g',updatedAt:10},{id:'new',cat:'b',mode:'n',updatedAt:20},{id:'empty',cat:'writer-unclassified-v1',mode:'g',updatedAt:30}];
- const ctx=vm.createContext({S,DEF_CAT:'cat-default',live:()=>docs,byNew:(a,b)=>b.updatedAt-a.updatedAt,ownerLocked:()=>false,touchCats(){},save(){}});
+ const ctx=vm.createContext({S,DEF_CAT:'cat-default',live:()=>docs,byNew:(a,b)=>b.updatedAt-a.updatedAt,ownerLocked:()=>false,touchCats(){},save(){},renderCards(){}});
  const code=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
  vm.runInContext(code("const UNCLASSIFIED=","const catOf=")+code("function cleanDocOrder(","function renderCards(){"),ctx);
  return {ctx,S,docs,ids:()=>json(ctx.filteredDocs().map(d=>d.id)),run:s=>vm.runInContext(s,ctx)};
@@ -87,4 +87,31 @@ test('metadata carrier survives older document-only changes, and retains a singl
  f.docs[0]={...f.docs[0],cat:'b',mode:'n',updatedAt:99};
  assert.deepEqual(json(f.ctx.rawLink(f.docs[0])),{tags:['a','t'],ruleSet:'r'});
  assert.equal(f.ctx.docRuleSet(f.docs[0]).id,'r');assert.deepEqual(f.ids(),['old','empty','new']);
+});
+
+test('manuscript sorting: four menu choices sort filtered results without changing stored data',()=>{
+ const f=managementFixture();
+ Object.assign(f.docs[0],{title:'い'});
+ Object.assign(f.docs[1],{title:'う'});
+ Object.assign(f.docs[2],{title:'あ'});
+ f.docs.push({id:'same',cat:'a',mode:'g',updatedAt:25,title:'い'});
+ const before=json({cats:f.S.cats,docs:f.docs});
+ const labels=['更新日時（新しい順）','更新日時（古い順）','タイトル（昇順）','タイトル（降順）'];
+ const expected=[['empty','same','new','old'],['old','new','same','empty'],['empty','same','old','new'],['new','same','old','empty']];
+ assert.deepEqual(f.ids(),expected[0]);
+ assert.equal(f.ctx.sortMenuItems()[2].sep,1);
+ for(let i=0;i<labels.length;i++){
+  const choices=f.ctx.sortMenuItems().filter(x=>!x.sep);
+  assert.deepEqual(json(choices.map(x=>x.t)),labels);
+  f.run('showAll=true');
+  choices[i].on();
+  assert.equal(f.run('showAll'),false);
+  assert.deepEqual(json(f.ctx.sortMenuItems().filter(x=>x.chk).map(x=>x.t)),[labels[i]]);
+  assert.deepEqual(f.ids(),expected[i]);
+ }
+ f.run("filterMode='g';filterTags.add('a')");
+ f.ctx.sortMenuItems()[1].on();
+ assert.deepEqual(f.ids(),['old','same']);
+ assert.equal(f.run('filterMode'),'g');assert.equal(f.run("filterTags.has('a')"),true);
+ assert.deepEqual(json({cats:f.S.cats,docs:f.docs}),before);
 });
