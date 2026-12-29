@@ -59,10 +59,12 @@ const json=x=>JSON.parse(JSON.stringify(x));
 function managementFixture(){
  const S={cats:[{id:'cat-default',name:'未分類',rules:[]},{id:'a',name:'A',rules:[{id:'ra',t:'check'}],notation:[],docOrder:['old','new']},{id:'b',name:'B',rules:[],notation:[{id:'rb',ng:'NG',ok:'OK'}]},{id:'t',name:'tag only',kind:'tag',rules:[]},{id:'r',name:'set only',kind:'rules',rules:[]}]};
  const docs=[{id:'old',cat:'a',mode:'g',updatedAt:10},{id:'new',cat:'b',mode:'n',updatedAt:20},{id:'empty',cat:'writer-unclassified-v1',mode:'g',updatedAt:30}];
- const ctx=vm.createContext({S,DEF_CAT:'cat-default',live:()=>docs,byNew:(a,b)=>b.updatedAt-a.updatedAt,ownerLocked:()=>false,touchCats(){},save(){},renderCards(){}});
+ let locked=false,renders=0,created=null;
+ const ctx=vm.createContext({S,DEF_CAT:'cat-default',live:()=>docs.filter(d=>!d.deleted),byNew:(a,b)=>b.updatedAt-a.updatedAt,ownerLocked:()=>locked,touchCats(){},save(){},renderCards(){renders++},md:()=>'',esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),catalogName:(kind,r,done)=>{created={kind,r,done}}});
  const code=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
  vm.runInContext(code("const UNCLASSIFIED=","const catOf=")+code("function cleanDocOrder(","function renderCards(){"),ctx);
- return {ctx,S,docs,ids:()=>json(ctx.filteredDocs().map(d=>d.id)),run:s=>vm.runInContext(s,ctx)};
+ vm.runInContext(code('function filterMenuItems(){','function listMenu(')+code('function assignDocTag(','function manageCatalog(')+code('function card(d,ti,sn){',"$('#cards').addEventListener('click'"),ctx);
+ return {ctx,S,docs,ids:()=>json(ctx.filteredDocs().map(d=>d.id)),run:s=>vm.runInContext(s,ctx),lock:v=>{locked=v},renders:()=>renders,created:()=>created};
 }
 test('legacy classification derives independent identities without modifying data; new empty document has no tag or set',()=>{
  const f=managementFixture(),old=json(f.S.cats);
@@ -114,4 +116,50 @@ test('manuscript sorting: four menu choices sort filtered results without changi
  assert.deepEqual(f.ids(),['old','same']);
  assert.equal(f.run('filterMode'),'g');assert.equal(f.run("filterTags.has('a')"),true);
  assert.deepEqual(json({cats:f.S.cats,docs:f.docs}),before);
+});
+
+test('tag assignment menu immediately attaches and removes only the target tag, preserving rules and manuscripts',()=>{
+ const f=managementFixture(),d=f.docs[0],before=json(f.docs);
+ f.S.cur=d.id;
+ const items=()=>f.ctx.tagMenuItems(d.id).filter(x=>!x.sep);
+ assert.deepEqual(json(items().map(x=>[x.t,!!x.chk])),[['A',true],['B',false],['tag only',false],['＋新しいタグ',false]]);
+ items().find(x=>x.t==='tag only').on();
+ assert.deepEqual(json(f.ctx.docTags(d)),['a','t']);
+ assert.equal(f.ctx.docRuleSet(d).id,'a');
+ assert.equal(items().find(x=>x.t==='tag only').chk,true);
+ items().find(x=>x.t==='A').on();
+ assert.deepEqual(json(f.ctx.docTags(d)),['t']);
+ assert.equal(f.ctx.docRuleSet(d).id,'a');
+ items().find(x=>x.t==='＋新しいタグ').on();
+ assert.equal(f.created().kind,'tag');assert.equal(f.created().r,null);
+ f.S.cur='new';f.S.cats.push({id:'fresh',kind:'tag',name:'取材'});
+ f.created().done('fresh');
+ assert.deepEqual(json(f.ctx.docTags(d)),['t','fresh']);assert.deepEqual(json(f.ctx.docTags(f.docs[1])),['b']);
+ assert.equal(f.renders(),3);assert.deepEqual(json(f.docs),before);
+ f.lock(true);
+ assert.equal(f.ctx.assignDocTag(d.id,'b'),false);assert.equal(f.ctx.tagMenuItems(d.id).length,0);
+ f.lock(false);assert.equal(f.ctx.assignDocTag(d.id,'unknown'),false);
+ assert.equal(f.ctx.assignDocTag('missing','t'),false);
+ assert.equal(f.ctx.assignDocTag(d.id,'fresh',true),false);
+ d.deleted=true;assert.equal(f.ctx.assignDocTag(d.id,'t'),false);
+});
+test('tag display wraps all labels, only the selected manuscript has an add control, and tag filters are independent of sorting',()=>{
+ const f=managementFixture();f.S.cur='old';
+ f.S.cats.push({id:'x',kind:'tag',name:'<取材>&'});
+ f.ctx.setLink(f.docs[0],{tags:['a','t','x'],ruleSet:'a'});
+ const selected=f.ctx.card(f.docs[0],'原稿','本文'),other=f.ctx.card(f.docs[1],'別の原稿','本文');
+ assert.match(selected,/^<div class="card cur"/);assert.equal((selected.match(/class="doc-tag"/g)||[]).length,4);
+ assert.match(selected,/G_Doc/);assert.match(selected,/&lt;取材&gt;&amp;/);
+ assert.match(selected,/<\/button><div class="tagline">/);assert.match(selected,/class="tag-add"/);
+ assert.match(other,/class="doc-tag">note<\/span>/);assert.doesNotMatch(other,/class="tag-add"/);
+ const menu=f.ctx.filterMenuItems();
+ assert(!menu.some(x=>x.t==='並び順'));assert(menu.some(x=>x.t==='タグを管理'));
+ assert.equal(f.ctx.sortMenuItems().filter(x=>!x.sep).length,4);
+ assert.match(html,/id="sortBtn"/);assert.doesNotMatch(html,/id="editTags"/);
+ const counts=f.ctx.tagCounts();
+ assert.equal(counts.get('mode:G_Doc'),2);assert.equal(counts.get('mode:note'),1);
+ assert.equal(counts.get('tag:a'),1);assert.equal(counts.get('tag:t'),1);
+ f.docs[0].deleted=true;
+ assert.equal(f.ctx.tagCounts().get('mode:G_Doc'),1);
+ assert.equal(f.ctx.tagCounts().get('tag:a'),undefined);
 });

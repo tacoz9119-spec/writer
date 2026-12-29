@@ -120,16 +120,19 @@ html.touch .lgbox input{font-size:16px}
 .card:hover{background:var(--pill)}
 #cards .card{cursor:pointer}
 .catbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#editTags{flex:none}
-.card .tagline{display:block;margin-top:3px;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sortBtn{flex:none;font-weight:400;color:var(--muted)}
+.card .card-main{display:block;width:100%;text-align:left;border:0;padding:0;background:transparent;color:inherit;cursor:pointer}
+.card .tagline{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:5px;color:var(--muted);font-size:12px}
+.card .doc-tag{min-width:0;max-width:100%;overflow-wrap:anywhere;background:var(--pillh);border-radius:4px;padding:2px 5px;line-height:1.4}
+.card .tag-add{border:0;background:transparent;color:var(--muted);font-size:12px;min-height:28px;padding:0 4px;cursor:pointer}
+.card .tag-add:hover{color:var(--ink)}
+.manage-row .tag-count{margin-left:8px;font-size:12px;color:var(--muted)}
 .manage-rows{display:flex;flex-direction:column;gap:8px}
 .manage-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}
 .manage-row>span{overflow-wrap:anywhere;min-width:0}
 .manage-row .manage-actions{flex:none;display:flex;gap:12px}
 .manage-row button,.manage-rows>button{border:0;background:transparent;font:inherit;color:inherit;padding:4px 0;cursor:pointer}
 .manage-row button.danger{color:var(--danger)}
-.tag-choice{display:flex;gap:10px;align-items:center;padding:7px 0}
-.tag-choice input{width:auto;flex:none}
 #ed[contenteditable=false],#titleEd[contenteditable=false]{cursor:default}
 body.no-manuscript #page{visibility:hidden}
 body.no-manuscript #cmts{visibility:hidden}
@@ -818,7 +821,7 @@ function createWritingSettingsMenu(o){
     <div class="pane" id="pDocs">
       <div class="hrow">
         <button class="catbtn" id="catBtn" type="button" aria-haspopup="menu"><span id="catName"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button class="add" id="editTags" type="button" hidden>タグを編集</button>
+        <button class="catbtn" id="sortBtn" type="button" aria-haspopup="menu">並び順<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       </div>
       <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="q" type="search" placeholder="原稿を検索" aria-label="原稿を検索" autocomplete="off"></label>
       <div class="meta"><span id="listCap">原稿一覧</span><span id="listN"></span></div>
@@ -1420,7 +1423,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.42.1';
+const VERSION='1.42.2';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2713,7 +2716,7 @@ function filterCaption(){
   return names.join('・')||'すべての原稿';
 }
 function renderCards(){
-  $('#catName').textContent=filterCaption();$('#editTags').hidden=!doc();
+  $('#catName').textContent=filterCaption();
   const q=$('#q').value.trim().toLowerCase();
   let list=filteredDocs();
   const total=list.length;let html='';
@@ -2731,13 +2734,20 @@ function renderCards(){
   }
   $('#cards').innerHTML=html;
 }
-function card(d,ti,sn){const label=[d.mode==='n'?'note':'G_Doc',...docTags(d).map(id=>tagName(tagBy(id)))].join(' · ');return '<button class="card'+(d.id===S.cur?' cur':'')+'" type="button" data-id="'+d.id+'"><span class="t"><b>'+esc(ti.trim()||'（タイトルなし）')+'</b><span>'+md(d.updatedAt||d.created)+'</span></span><span class="s">'+(sn||'&nbsp;')+'</span><span class="tagline">'+esc(label)+'</span></button>'}
-$('#cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)openDoc(b.dataset.id)});
+function card(d,ti,sn){
+  const selected=d.id===S.cur,labels=[d.mode==='n'?'note':'G_Doc',...docTags(d).map(id=>tagName(tagBy(id)))];
+  return '<div class="card'+(selected?' cur':'')+'" data-id="'+esc(d.id)+'"><button class="card-main" type="button"'+(selected?' aria-current="true"':'')+'><span class="t"><b>'+esc(ti.trim()||'（タイトルなし）')+'</b><span>'+md(d.updatedAt||d.created)+'</span></span><span class="s">'+(sn||'&nbsp;')+'</span></button><div class="tagline">'+labels.map(t=>'<span class="doc-tag">'+esc(t)+'</span>').join('')+(selected?'<button class="tag-add" type="button" aria-label="タグを追加・解除" aria-haspopup="menu">＋タグ</button>':'')+'</div></div>';
+}
+$('#cards').addEventListener('click',e=>{
+  const b=e.target.closest('.card');if(!b)return;
+  const add=e.target.closest('.tag-add');if(add){showTagMenu(add,b.dataset.id,e.detail===0);return}
+  openDoc(b.dataset.id)
+});
 $('#cards').addEventListener('contextmenu',e=>{const b=e.target.closest('.card');if(!b)return;e.preventDefault();
-  openMenu({x:e.clientX,y:e.clientY},[{t:'タグを編集',on:()=>editTags(S.docs.find(d=>d.id===b.dataset.id))},{sep:1},{t:'削除',danger:true,on:()=>delDlg(b.dataset.id)}])});
+  const at={x:e.clientX,y:e.clientY},id=b.dataset.id;
+  openMenu(at,[{t:'タグを設定',on:()=>showTagMenu(at,id)},{sep:1},{t:'削除',danger:true,on:()=>delDlg(id)}])});
 $('#q').addEventListener('input',renderCards);
 $('#bAll').addEventListener('click',()=>{showAll=!showAll;renderCards()});
-$('#editTags').addEventListener('click',()=>editTags(doc()));
 
 async function openDoc(id,focusTitle){try{await requireSaved()}catch(e){toast(e.message);return}showDoc(id,focusTitle)}
 function showDoc(id,focusTitle){
@@ -2781,38 +2791,62 @@ async function delDoc(id){
 }
 /* Tags, modes and rule sets are independent. All filters are ANDed, except
    the two fixed mode choices which are mutually exclusive. */
-$('#catBtn').addEventListener('click',e=>toggleMenu(e.currentTarget,()=>[
+function filterMenuItems(){return [
   {t:'すべての原稿',chk:!filterMode&&!filterTags.size,on:()=>filterDocs(()=>{filterMode='';filterTags.clear()})},
   {t:'G_Doc',chk:filterMode==='g',on:()=>filterDocs(()=>{filterMode=filterMode==='g'?'':'g'})},
   {t:'note',chk:filterMode==='n',on:()=>filterDocs(()=>{filterMode=filterMode==='n'?'':'n'})},
   ...tags().map(x=>({t:tagName(x),chk:filterTags.has(x.id),on:()=>filterDocs(()=>filterTags.has(x.id)?filterTags.delete(x.id):filterTags.add(x.id))})),
-  {sep:1},{t:'並び順',sub:sortMenuItems()},
-  {t:'タグを管理',on:()=>manageCatalog('tag')}
-],e.detail===0));
-function editTags(d,pending=null){
-  if(!d||d.deleted||ownerLocked())return;
-  const current=new Set(pending||docTags(d));
-  const body='<div class="manage-rows"><strong>'+esc(d.id===S.cur?titleEd.textContent.trim()||'無題':d.title||'無題')+'</strong><span class="small">'+(d.mode==='n'?'note':'G_Doc')+'（固定）</span>'+tags().map(t=>'<label class="tag-choice"><input type="checkbox" value="'+esc(t.id)+'"'+(current.has(t.id)?' checked':'')+'>'+esc(tagName(t))+'</label>').join('')+
-    '<button id="tagAddFromEdit" type="button" class="add">＋タグを追加</button></div>';
-  const dlg=dialog({title:'タグを編集',body,ok:'決定',onOk:()=>{
-    const target=S.docs.find(x=>x.id===d.id&&!x.deleted);if(!target||ownerLocked())return false;
-    const next=[...dlg.el.querySelectorAll('input:checked')].map(x=>x.value).filter(id=>tagBy(id));
-    setLink(target,{...rawLink(target),tags:next});renderCards();return true;
-  }});
-  dlg.el.querySelector('#tagAddFromEdit').onclick=()=>{const pending=[...dlg.el.querySelectorAll('input:checked')].map(x=>x.value);catalogName('tag',null,id=>editTags(d,[...pending,id]))};
+  {sep:1},{t:'タグを管理',on:()=>manageCatalog('tag')}
+]}
+function listMenu(anchor,items,keyboard=false){
+  if(menuBtn===anchor){closeMenus();return}
+  openMenu(anchor,items);
+  if(anchor instanceof Element){
+    menuBtn=anchor;anchor.setAttribute('aria-expanded','true');
+    if(keyboard)$('#menus .menu')?.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+  }
+}
+$('#catBtn').addEventListener('click',e=>listMenu(e.currentTarget,filterMenuItems(),e.detail===0));
+$('#sortBtn').addEventListener('click',e=>listMenu(e.currentTarget,sortMenuItems(),e.detail===0));
+function assignDocTag(id,tagId,enabled){
+  const d=live().find(x=>x.id===id);
+  if(!d||ownerLocked()||!tagBy(tagId))return false;
+  const link=rawLink(d),next=new Set(link.tags);
+  const add=enabled===undefined?!next.has(tagId):enabled;
+  if(add===next.has(tagId))return false;
+  if(add)next.add(tagId);else next.delete(tagId);
+  setLink(d,{...link,tags:[...next]});renderCards();return true;
+}
+function tagMenuItems(id){
+  const d=live().find(x=>x.id===id);if(!d||ownerLocked())return [];
+  const selected=new Set(docTags(d)),items=tags().map(t=>({t:tagName(t),chk:selected.has(t.id),on:()=>assignDocTag(id,t.id)}));
+  return [...items,...(items.length?[{sep:1}]:[]),{t:'＋新しいタグ',on:()=>catalogName('tag',null,tagId=>assignDocTag(id,tagId,true))}];
+}
+function showTagMenu(anchor,id,keyboard=false){
+  const items=tagMenuItems(id);if(items.length)listMenu(anchor,items,keyboard);
+}
+function tagCounts(){
+  const counts=new Map();
+  for(const d of live()){
+    const fixed=d.mode==='n'?'note':'G_Doc';
+    counts.set('mode:'+fixed,(counts.get('mode:'+fixed)||0)+1);
+    for(const id of new Set(docTags(d)))counts.set('tag:'+id,(counts.get('tag:'+id)||0)+1);
+  }
+  return counts;
 }
 function manageCatalog(kind){
   if(ownerLocked())return;const isT=kind==='tag',label=isT?'タグ':'ルールセット',list=isT?tags():ruleSets(),name=isT?tagName:setName;
-  const body='<div class="manage-rows">'+(isT?'<div class="manage-row"><span>G_Doc</span><span class="small">固定</span></div><div class="manage-row"><span>note</span><span class="small">固定</span></div>':'')+
-   list.map(x=>'<div class="manage-row" data-record="'+esc(x.id)+'"><span>'+esc(name(x))+'</span><span class="manage-actions">'+(!isT?'<button type="button" data-catalog="edit">編集</button>':'')+'<button type="button" data-catalog="rename">名前を変更</button><button type="button" class="danger" data-catalog="delete">削除</button></span></div>').join('')+
-   '<button type="button" class="add" id="catAdd">＋追加</button></div>';
+  const counts=isT?tagCounts():null,count=key=>'<span class="tag-count">'+(counts.get(key)||0)+'件</span>';
+  const body='<div class="manage-rows">'+(isT?['G_Doc','note'].map(mode=>'<div class="manage-row"><span>'+mode+count('mode:'+mode)+'</span><span class="small">固定</span></div>').join(''):'')+
+   list.map(x=>'<div class="manage-row" data-record="'+esc(x.id)+'"><span>'+esc(name(x))+(isT?count('tag:'+x.id):'')+'</span><span class="manage-actions">'+(!isT?'<button type="button" data-catalog="edit">編集</button>':'')+'<button type="button" data-catalog="rename">名前を変更</button><button type="button" class="danger" data-catalog="delete">削除</button></span></div>').join('')+
+   '<button type="button" class="add" id="catAdd">'+(isT?'＋タグを追加':'＋追加')+'</button></div>';
   const dlg=dialog({title:label+'を管理',body});
   dlg.el.querySelector('#catAdd').onclick=()=>catalogName(kind,null,()=>manageCatalog(kind));
   dlg.el.querySelectorAll('[data-catalog]').forEach(b=>b.onclick=()=>{
     const r=S.cats.find(x=>x.id===b.closest('[data-record]').dataset.record);if(!r)return;
     if(b.dataset.catalog==='edit'){dlg.close();editingSet=r.id;bEdit=null;bAdding=null;renderBoard();return}
     if(b.dataset.catalog==='rename'){catalogName(kind,r,()=>manageCatalog(kind));return}
-    if(!confirm('「'+name(r)+'」を削除しますか？ 原稿は削除しません。'))return;
+    if(!confirm('「'+name(r)+'」を削除しますか？ '+(isT?'すべての原稿からこのタグを外します。':'')+'原稿は削除しません。'))return;
     if(ownerLocked())return;
     if(isT){r.tagDeleted=true;filterTags.delete(r.id)}else{r.setDeleted=true;if(editingSet===r.id)editingSet=null}
     touchCats();save();renderAllSide();manageCatalog(kind)
@@ -3789,7 +3823,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[["原稿一覧","原稿は更新日時（新しい順・古い順）またはタイトル（昇順・降順）で並べ替え。タグで絞り込み、タイトル・本文を検索。タグは原稿ごとに編集し、G_Doc・noteは執筆モードに連動。新規作成は原稿メニューから"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・ルール","校正で検出した箇所を本文に波線で表示。校正タブでルールセットを管理し、原稿ごとに選択。執筆ルールは確認用、表記ルールは自動検出用。ルールの順序は編集欄の上へ・下へで変更"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・タグ・ルールセット・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
+  const rows=[["原稿一覧","原稿は更新日時（新しい順・古い順）またはタイトル（昇順・降順）で並べ替え。タグで絞り込み、タイトル・本文を検索。タグは原稿一覧に表示。選択中の原稿の「＋タグ」で付与・解除、新規タグを作成。「タグを管理」で名称変更・削除。G_Doc・noteは執筆モードに連動。新規作成は原稿メニューから"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・ルール","校正で検出した箇所を本文に波線で表示。校正タブでルールセットを管理し、原稿ごとに選択。執筆ルールは確認用、表記ルールは自動検出用。ルールの順序は編集欄の上へ・下へで変更"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・タグ・ルールセット・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
   const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
   dl.el.querySelector('.x').onclick=()=>{dl.close();settingsMenu.back('help')};
 }
