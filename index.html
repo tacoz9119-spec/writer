@@ -69,19 +69,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 #saveMark[data-st=done] .m-done,#saveMark[data-st=busy] .m-busy,#saveMark[data-st=off] .m-off,#saveMark[data-st=err] .m-err{display:inline}
 #saveMark[data-st=err]{color:var(--accent)}
 html.syncwait #page{opacity:.6}
-/* iPadOS 26 のホーム画面のアプリでは、画面の最上部に固定された無地の帯がないと、上端がぼかされる。
-   帯を画面の最上部に固定し、上に最低22pxの余白を取る（Bunpitu と同じ）。原稿を薄くする表示も、ぼかしのきっかけになるため使わない */
-html.ipadapp{--bt:calc(env(safe-area-inset-top,0px) + 8px + max(0px, 22px - env(safe-area-inset-top,0px)))}
-#topInfo{display:none}
-html.ipadapp #topInfo{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;position:absolute;top:env(safe-area-inset-top,0px);
-  left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));height:calc(8px + max(0px, 22px - env(safe-area-inset-top,0px)));
-  font-size:12px;line-height:1.2;color:var(--muted);white-space:nowrap;pointer-events:none}
-#topInfo span{overflow:hidden;text-overflow:ellipsis}
-#tiC{max-width:40vw;text-align:center}#tiR{text-align:right;font-variant-numeric:tabular-nums}
-#topInfo b{color:var(--ink);font-weight:400}
-html.ipadapp .stats .col{display:none}
-html.ipadapp .bar{position:fixed;top:0;left:0;right:0;z-index:20;height:calc(55px + var(--bt));padding-top:var(--bt)}
-html.ipadapp .layout{margin-top:calc(55px + var(--bt));height:calc(100% - 55px - var(--bt))}
+/* iPadホーム画面版：上端は操作不能な不透明背景だけ固定する。
+   実機検証で追加余白0pxは正常。OSが返す安全領域だけを確保し、通常の55pxツールバーに統一する。
+   1pxの背景は安全領域0pxでも描画するためのもので、レイアウトの高さは増やさない。 */
+@media screen{
+  html.ipadapp body::before{content:"";position:fixed;inset:0 0 auto;height:max(1px,env(safe-area-inset-top,0px));z-index:30;background:var(--bar);pointer-events:none}
+  html.ipadapp .bar{position:relative;z-index:20;height:55px;margin-top:env(safe-area-inset-top,0px);padding-top:0}
+}
 html.ipadapp.syncwait #page{opacity:1}
 .lgbox{display:flex;flex-direction:column;border:1px solid var(--edge);border-radius:5px;background:var(--paper);overflow:hidden}
 .lgbox:focus-within{border-color:var(--accent)}
@@ -774,7 +768,6 @@ function createWritingSettingsMenu(o){
 </head>
 <body>
 <header class="bar" id="bar">
-  <div id="topInfo" aria-hidden="true"><span id="tiL"></span><span id="tiC"></span><span id="tiR"></span></div>
   <div role="group" aria-label="書き出し先" style="display:flex">
     <button class="tab" id="mG" type="button" aria-pressed="false" title="Googleドキュメント向けの原稿">gdoc</button>
     <button class="tab" id="mN" type="button" aria-pressed="false" title="note向けの原稿">note</button>
@@ -1421,7 +1414,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.42.5';
+const VERSION='1.42.6';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2286,24 +2279,7 @@ function headFromList(tag){
   });
   setSel(o);changed(true);
 }
-function curHeading(){
-  const s=getSelection();if(!s.rangeCount)return null;
-  let n=s.anchorNode;if(!n)return null;
-  if(titleEd.contains(n))return '';
-  if(!ed.contains(n))return null;
-  while(n&&n.parentNode!==ed)n=n.parentNode;
-  for(let b=n;b;b=b.previousElementSibling){if(/^H[1-4]$/.test(b.tagName))return b.textContent.trim()||'（空の見出し）'}
-  return '導入文';
-}
-function updTop(){
-  if(!document.documentElement.classList.contains('ipadapp'))return;
-  $('#tiL').textContent=titleEd.textContent.trim()||'（タイトルなし）';
-  const h=curHeading();if(h!==null)$('#tiC').textContent=h;
-  const sel=$('#sSelW').hidden?'':'選択中 '+$('#sSel').textContent+'文字・';
-  $('#tiR').innerHTML=esc(sel)+'<b>'+$('#sNet').textContent+'</b>文字';
-}
 function updActive(){
-  updTop();
   const b=curBlock();const t=b?b.tagName.toLowerCase():'';
   $('#heads').querySelectorAll('button').forEach(x=>{const on=x.dataset.h===t;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
   let bold=false;try{bold=document.queryCommandState('bold')&&!!b}catch(e){}
@@ -2613,13 +2589,13 @@ function commitDoc(){
 }
 function bodyText(root){const c=root.cloneNode(true);c.querySelectorAll('figure').forEach(f=>f.remove());return c.textContent.replace(/\u200b/g,'')}
 function updStats(){
-  $('#sNet').textContent=bodyText(ed).replace(/[\r\n]/g,'').length.toLocaleString();updTop();
+  $('#sNet').textContent=bodyText(ed).replace(/[\r\n]/g,'').length.toLocaleString();
 }
 function updSel(){
   const s=getSelection();let n=0;
   if(s.rangeCount&&!s.isCollapsed&&(ed.contains(s.anchorNode)||titleEd.contains(s.anchorNode))){
     const f=s.getRangeAt(0).cloneContents();const box=document.createElement('div');box.appendChild(f);n=bodyText(box).replace(/[\r\n]/g,'').length}
-  $('#sSelW').hidden=!n;$('#sSel').textContent=n.toLocaleString();updTop();
+  $('#sSelW').hidden=!n;$('#sSel').textContent=n.toLocaleString();
 }
 
 /* Reorder: mouse drag after 4 px; touch tap/scroll until a 400 ms hold.
