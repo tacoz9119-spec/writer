@@ -351,10 +351,10 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .panel-entry-head b{font:700 14px/1.5 var(--wu-font);color:var(--ink);letter-spacing:0}
 .panel-entry-head small{font:400 12px/1.5 var(--wu-font);color:var(--wu-muted);margin-left:8px}
 .panel-entry-head small:empty{display:none}
-.bform.panel-entry{display:flex;flex-direction:column;gap:4px;margin:0;padding:8px 10px 6px;box-sizing:border-box;background:var(--desk);border-radius:5px}
+.bform.panel-entry{display:flex;flex-direction:column;gap:var(--wu-entry-gap);margin:0;padding:var(--wu-entry-padding);box-sizing:border-box;background:var(--desk);border-radius:5px}
 .bform.panel-entry :is(input,textarea){display:block;width:100%;min-width:0;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:transparent;font:400 14px/1.5 var(--wu-font);color:var(--ink);outline:none}
-.bform.panel-entry input{height:30px}
-.bform.panel-entry textarea{min-height:30px;padding:calc((30px - 1.5em)/2) 0;resize:none;overflow:hidden}
+.bform.panel-entry input{height:var(--wu-entry-height)}
+.bform.panel-entry textarea{min-height:var(--wu-entry-height);padding:calc((var(--wu-entry-height) - 1.5em)/2) 0;resize:none;overflow:hidden}
 .bform.panel-entry :is(input,textarea)::placeholder{color:var(--wu-muted);opacity:.6}
 .bform.panel-entry .hint{margin:0;font:400 12px/1.5 var(--wu-font);color:var(--wu-muted);white-space:normal;overflow-wrap:anywhere;word-break:normal}
 :is(#memoList,#bsMemos,#psetList,#bsRules,#bsNot) .bform.panel-entry :is(.cops,.bops){display:flex;gap:16px;margin:0}
@@ -780,11 +780,35 @@ function createWritingSettingsMenu(o){
 /* Hover is distinct from the current/expanded state. */
 :root :is(#bSet,#bDocs,#bMore,#bMan,#bDoc,#bLook,button[data-act="open-settings"])[aria-expanded="true"],
 :root :is(.writing-settings-menu .wsm-item,#topMenu .mrow,#subMenu .mrow,#menus .menu.toolbar-menu .mi):is([aria-expanded="true"],.open){background:var(--wu-selected)}
+
+/* Series UI polish: shared rhythms for lists, panel headings and UI entry forms. */
+:root{
+  --wu-panel-gap:8px;
+  --wu-list-gap:6px;
+  --wu-list-heading-height:43px;
+  --wu-list-heading-bottom:9px;
+  --wu-search-height:34px;
+  --wu-list-row-desktop:36px;
+  --wu-list-row-pad-block:6px;
+  --wu-list-row-pad-inline:12px;
+  --wu-entry-gap:4px;
+  --wu-entry-padding:8px 10px 6px;
+  --wu-entry-height:30px;
+}
 </style>
 <style id="app-visual-style">
 /* The manuscript page retains its existing font, spacing and print styling. */
 :root .card.cur,:root .lint.on,:root #lints .proof-item.on,:root .ib.on,:root .hrow2.on{background:var(--wu-selected)}
 :root .tb[aria-expanded=true],:root .menu .mi.open{background:var(--wu-selected)}
+
+/* Match the shared manuscript-side panel rhythm, preserving rule-set spacing. */
+:root #side{gap:var(--wu-panel-gap)}
+:root .pane{gap:var(--wu-panel-gap)}
+:root #pLint{gap:var(--wu-list-gap)}
+:root #side .search{height:var(--wu-search-height)}
+:root #bsMemos .mscroll{gap:var(--wu-list-gap)}
+:root #cards .card{border-bottom-color:var(--wu-hair)}
+:root #cards .card:is(:last-child,.cur,.list-dragging),:root #cards .card:has(+.card.cur){border-bottom-color:transparent}
 </style>
 </head>
 <body>
@@ -1435,7 +1459,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.42.9';
+const VERSION='1.42.10';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
