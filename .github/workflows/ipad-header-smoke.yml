@@ -1,0 +1,26 @@
+name: Writer iPad header targeted Chrome test
+on:
+  push:
+    branches: [codex/ipad-header-smoke-20261229]
+permissions:
+  contents: read
+jobs:
+  ipad-header:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: review
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 625e3af7fdff64c126819a0c73057229ad8bb6d7
+          path: writer
+          persist-credentials: false
+      - name: Test header sizing (installed Chrome)
+        run: |
+          google-chrome --version
+          python3 -m venv .testvenv
+          .testvenv/bin/pip -q install playwright==1.66.1
+          .testvenv/bin/python review/review-ipad-header.py
