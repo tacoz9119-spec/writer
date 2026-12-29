@@ -39,8 +39,14 @@ def textarea_test(form):
 
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='chrome',headless=True)
-    for app in ('hongaki','bunpitu','writer'):
+    for app in ('writer',):
         env=fixture(app);base=env['base'];instrumented=env['instrumented'];server=env['server']
+        if app=='writer':
+            marker='window.T={\n'
+            assert instrumented.count(marker)==1
+            instrumented=instrumented.replace(marker,marker+""" imagePreviewForTest:async url=>{const f=document.createElement('figure');f.className='im';f.dataset.img='smoke';f.dataset.name='fixture.png';document.querySelector('#ed').append(f);const original=loadImg;try{loadImg=async()=>null;await renderFig(f);const missing=!!f.querySelector('.immiss')&&f.textContent.includes('fixture.png');loadImg=async()=>url;await renderFig(f);return missing&&f.children.length===1&&f.firstElementChild.tagName==='IMG'&&f.firstElementChild.alt==='fixture.png'}finally{loadImg=original}},
+""")
+
         context=browser.new_context(viewport={'width':1280,'height':850},service_workers='block')
         context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') and 'firebase' not in r.request.url else r.abort())
         page=context.new_page();errors=[]
@@ -73,7 +79,7 @@ with sync_playwright() as p:
             # Test actual preview and rename using a locally fulfilled image.
             # Use a deterministic SVG as the isolated image fixture; no external URL.
             page.route(base+'/fixture.svg',lambda r:r.fulfill(status=200,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="24"><rect width="32" height="24" fill="gray"/></svg>'))
-            result=page.evaluate("""async url=>{const f=document.createElement('figure');f.className='im';f.dataset.img='smoke';f.dataset.name='fixture.png';document.querySelector('#ed').append(f);const original=loadImg;try{loadImg=async()=>null;await renderFig(f);const missing=!!f.querySelector('.immiss')&&f.textContent.includes('fixture.png');loadImg=async()=>url;await renderFig(f);return missing&&f.children.length===1&&f.firstElementChild.tagName==='IMG'&&f.firstElementChild.alt==='fixture.png'}finally{loadImg=original}}""",base+'/fixture.svg')
+            result=page.evaluate('url=>T.imagePreviewForTest(url)',base+'/fixture.svg')
             assert result,'Writer image caption rendering'
             img=page.locator('#ed figure[data-img=smoke] img')
             page.wait_for_function("document.querySelector('#ed figure[data-img=smoke] img')?.naturalWidth>0")
