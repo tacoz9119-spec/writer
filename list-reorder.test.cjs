@@ -204,3 +204,15 @@ test('automatic links preserve text, punctuation, existing manual links and edit
  assert(ctx.linkPlainNode(n));assert.equal(sel.anchorNode.nodeValue,'\u200b');
  assert.equal(ctx.linkPlainNode(node('https://example.com',true)),false);
 });
+
+test('saved images show only the image; missing images retain their name and restore action',async()=>{
+ const start=html.indexOf('async function renderFig('),end=html.indexOf('\nfunction hydrate(',start);
+ const ctx=vm.createContext({loadImg:async()=> 'blob:fixture',esc:s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),ICON_IMG:'<svg></svg>'});
+ vm.runInContext(html.slice(start,end),ctx);
+ const fig={dataset:{img:'image-fixture',name:'資料<&"'},setAttribute(){}};
+ await ctx.renderFig(fig);
+ assert.equal(fig.innerHTML,'<img src="blob:fixture" alt="資料&lt;&amp;&quot;">');
+ ctx.loadImg=async()=>null;await ctx.renderFig(fig);
+ assert.match(fig.innerHTML,/class="immiss"/);assert.match(fig.innerHTML,/資料&lt;&amp;&quot;/);assert.match(fig.innerHTML,/この端末にはありません/);
+ assert.ok(!html.includes('.imname'));assert.match(html,/t:'画像名を変更'/);
+});

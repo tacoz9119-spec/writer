@@ -245,8 +245,6 @@ body.no-manuscript #bar :is(#heads,#mG,#mN,#bUndo,#bRedo,#bBold,#bStrike,#bUl,#b
 #ed figure.im{margin:0 0 1.1em;user-select:none;-webkit-user-select:none}
 #ed figure.im img{display:block;max-width:100%;height:auto}
 #ed figure.im.sel img,#ed figure.im.sel .immiss{outline:2px solid var(--caret);outline-offset:2px}
-.imname{display:block;margin-top:6px;border:0;background:transparent;padding:0;font:12px/1.5 var(--f-ui);color:var(--muted);text-align:left}
-.imname:hover{text-decoration:underline}
 .immiss{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-height:110px;border:1px dashed var(--rule);border-radius:5px;background:var(--bar);font:12px/1.5 var(--f-ui);color:var(--muted);padding:12px}
 .immiss svg{width:22px;height:22px}
 .immiss .n{font-size:14px;font-weight:600;color:var(--ink)}
@@ -338,7 +336,6 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
   #ed td,#ed th{border-color:#555}
   #ed h1,#ed h2,#ed h3,#ed h4{break-after:avoid;page-break-after:avoid}
   #ed figure.im,#ed tr{break-inside:avoid;page-break-inside:avoid}
-  .imname{display:none}
   .immiss{background:#fff;color:#333;border-color:#999}
   [data-ph]:empty::before{content:none}
 }
@@ -363,7 +360,7 @@ html.touch .menu{min-width:300px}html.touch .menu.sub{min-width:168px}
 .bform.panel-entry{display:flex;flex-direction:column;gap:4px;margin:0;padding:8px 10px 6px;box-sizing:border-box;background:var(--desk);border-radius:5px}
 .bform.panel-entry :is(input,textarea){display:block;width:100%;min-width:0;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;background:transparent;font:400 14px/1.5 var(--wu-font);color:var(--ink);outline:none}
 .bform.panel-entry input{height:30px}
-.bform.panel-entry textarea{min-height:0;resize:none;overflow:hidden}
+.bform.panel-entry textarea{min-height:30px;padding:calc((30px - 1.5em)/2) 0;resize:none;overflow:hidden}
 .bform.panel-entry :is(input,textarea)::placeholder{color:var(--wu-muted);opacity:.6}
 .bform.panel-entry .hint{margin:0;font:400 12px/1.5 var(--wu-font);color:var(--wu-muted);white-space:normal;overflow-wrap:anywhere;word-break:normal}
 :is(#memoList,#bsMemos,#psetList,#bsRules,#bsNot) .bform.panel-entry :is(.cops,.bops){display:flex;gap:16px;margin:0}
@@ -1424,7 +1421,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.42.4';
+const VERSION='1.42.5';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -2149,7 +2146,7 @@ async function renderFig(f){
   const id=f.dataset.img,name=f.dataset.name||'画像';
   const u=await loadImg(id);
   f.setAttribute('contenteditable','false');
-  f.innerHTML=u?'<img src="'+u+'" alt="'+esc(name)+'"><button class="imname" type="button" title="押して名前を変える">'+esc(name)+'</button>'
+  f.innerHTML=u?'<img src="'+u+'" alt="'+esc(name)+'">'
     :'<button class="immiss" type="button">'+ICON_IMG+'<span class="n">画像：'+esc(name)+'</span><span>この端末にはありません。押して画像を選ぶ</span></button>';
 }
 function hydrate(root=ed){root.querySelectorAll('figure.im').forEach(renderFig)}
@@ -2587,10 +2584,9 @@ ed.addEventListener('drop',e=>{
 });
 ed.addEventListener('click',e=>{
   ed.querySelectorAll('figure.sel').forEach(f=>f.classList.remove('sel'));
-  const nm=e.target.closest('.imname'),ms=e.target.closest('.immiss'),fig=e.target.closest('figure.im');
-  if(nm){openNamePop(nm.closest('figure'));return}
+  const ms=e.target.closest('.immiss'),fig=e.target.closest('figure.im');
   if(ms){pickFor=ms.closest('figure');$('#fileImg').click();return}
-  if(fig){fig.classList.add('sel');const r=document.createRange();r.selectNode(fig);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+  if(fig){fig.classList.add('sel');const r=document.createRange();r.selectNode(fig);const s=getSelection();s.removeAllRanges();s.addRange(r);if(e.detail===2&&fig.querySelector('img')){openNamePop(fig);return}}
   const a=e.target.closest('a[href]');
   if(a){
     e.preventDefault();
@@ -3142,7 +3138,7 @@ function editHTML(it,scope){
   const f=scope==='n'
     ?'<input type="text" id="eNg" placeholder="使わない語" value="'+esc(it.ng)+'" aria-label="使わない語"><input type="text" id="eOk" placeholder="使う語（任意）" value="'+esc(it.ok||'')+'" aria-label="使う語">'
     :'<textarea id="eT" rows="1" aria-label="'+(scope==='m'?'メモを直す':'執筆ルールを直す')+'" spellcheck="false">'+esc(it.t)+'</textarea>';
-  return '<div class="bform bedit panel-entry'+(scope==='n'?' panel-entry-notation':'')+'" data-id="'+it.id+'" data-s="'+scope+'">'+f+'<div class="hint">Enterで決定'+(scope!=='n'?'・Shift＋Enterで改行':'')+'・Escでやめる</div>'+
+  return '<div class="bform bedit panel-entry'+(scope==='n'?' panel-entry-notation':'')+'" data-id="'+it.id+'" data-s="'+scope+'">'+f+'<div class="hint">Enterで決定・Escでやめる</div>'+
     '<div class="bops"><button type="button" data-op="up"'+(i<=0?' disabled':'')+'>上へ</button><button type="button" data-op="down"'+(i>=list.length-1?' disabled':'')+'>下へ</button><button type="button" data-op="del">削除</button></div></div>';
 }
 function itemHTML(it,scope){return bEdit&&bEdit.s===scope&&bEdit.id===it.id?editHTML(it,scope):scope==='n'?notHTML(it):bitHTML(it,scope)}
@@ -3151,7 +3147,7 @@ function bhead(sc,title,n){
 }
 function addForm(sc){
   if(sc==='n')return notForm(null);
-  return '<div class="bform panel-entry"><textarea rows="2" id="bIn" placeholder="'+(sc==='m'?'メモ':'執筆ルール')+'" aria-label="'+(sc==='m'?'メモを追加':'執筆ルールを追加')+'" spellcheck="false"></textarea><div class="hint">Enterで追加・Shift＋Enterで改行・Escでやめる</div></div>';
+  return '<div class="bform panel-entry"><textarea rows="1" id="bIn" placeholder="'+(sc==='m'?'メモ':'執筆ルール')+'" aria-label="'+(sc==='m'?'メモを追加':'執筆ルールを追加')+'" spellcheck="false"></textarea><div class="hint">Enterで追加・Escでやめる</div></div>';
 }
 function bsec(scope){
   if(scope==='m'){const d=doc();if(!d)return '';const items=d.memos||[];return bhead('m','この原稿のメモ',items.length)+'<div class="mscroll">'+(bAdding==='m'?addForm('m'):'')+items.map(it=>itemHTML(it,'m')).join('')+'</div>'}
@@ -3445,7 +3441,7 @@ new ResizeObserver(()=>renderComments()).observe(page);
 ed.addEventListener('contextmenu',e=>{
   e.preventDefault();
   const s=getSelection();const has=s.rangeCount&&!s.isCollapsed;
-  const cell=e.target.closest('#ed td,#ed th');
+  const cell=e.target.closest('#ed td,#ed th'),fig=e.target.closest('figure.im');
   const tbl=cell?[
     {t:'行を上に追加',on:()=>tblOp(cell,'rowUp')},{t:'行を下に追加',on:()=>tblOp(cell,'rowDown')},
     {t:'列を左に追加',on:()=>tblOp(cell,'colLeft')},{t:'列を右に追加',on:()=>tblOp(cell,'colRight')},
@@ -3454,6 +3450,7 @@ ed.addEventListener('contextmenu',e=>{
     {sep:1}]:[];
   openMenu({x:e.clientX,y:e.clientY},[
     ...tbl,
+    ...(fig?.querySelector('img')?[{t:'画像名を変更',on:()=>{if(fig.isConnected&&ed.contains(fig))openNamePop(fig)}},{sep:1}]:[]),
     {t:'カット',dis:!has,on:()=>{restoreRange();pushUndo();document.execCommand('cut');changed(true)}},
     {t:'コピー',dis:!has,on:()=>{restoreRange();document.execCommand('copy')}},
     {t:'ペースト',on:()=>toast('ペーストは⌘Vで行ってください')},
@@ -3896,7 +3893,7 @@ function pdfDlg(){
   $('#pFont').value=p.pdfFont||'serif';$('#pSize').value=p.pdfSize||'11';
 }
 function helpDlg(){
-  const rows=[["原稿一覧","原稿は更新日時（新しい順・古い順）またはタイトル（昇順・降順）で並べ替え。タグで絞り込み、タイトル・本文を検索。タグは原稿一覧に表示。選択中の原稿の「＋タグ」で付与・解除、新規タグを作成。「タグを管理」で名称変更・削除。gdoc・noteは執筆モードに連動。新規作成は原稿メニューから"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","URLは入力後または貼り付け時に自動でリンク化。クリックでブラウザを開く。⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["校正・ルール","校正で検出した箇所を本文に波線で表示。校正タブでルールセットを管理し、原稿ごとに選択。執筆ルールは確認用、表記ルールは自動検出用。ルールの順序は編集欄の上へ・下へで変更"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・タグ・ルールセット・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
+  const rows=[["原稿一覧","原稿は更新日時（新しい順・古い順）またはタイトル（昇順・降順）で並べ替え。タグで絞り込み、タイトル・本文を検索。タグは原稿一覧に表示。選択中の原稿の「＋タグ」で付与・解除、新規タグを作成。「タグを管理」で名称変更・削除。gdoc・noteは執筆モードに連動。新規作成は原稿メニューから"],["見出し","帯のH1〜H4（noteは大見出し・小見出し）。再度押すと本文に戻る"],["構造","見出しの行をドラッグ（タッチは長押し）。配下の本文・見出しも移動。右にずらして別の見出しの配下へ"],["太字・取り消し線","太字は⌘B、取り消し線は帯のアイコン。**・__・~~で囲んで半角スペースでも入力可能"],["リスト・区切り線","行頭に「- 」「1. 」「---」を入力"],["リンク","URLは入力後または貼り付け時に自動でリンク化。クリックでブラウザを開く。⌘K。または選択した文字にURLを貼り付け"],["引用・表・コメント","帯のアイコンで追加（noteモードでは表は非表示）。表の行・列は右クリック"],["画像","帯のアイコン・貼り付け・ドラッグで追加。画像は軽量化して端末に保存。画像名は画像のダブルクリックまたは右クリックメニューで変更。画像がない端末では画像枠を選んで再登録。画像ファイルは同期・バックアップ対象外"],["元に戻す","⌘Z（やり直し：⇧⌘Z）"],["検索","検索タブまたは⌘F。Enterで次へ、⇧Enterで前へ。置き換えも可能"],["メモ","メモタブで原稿ごとのメモを登録。Shift＋Enterで改行。書き出しには含めない"],["校正・ルール","校正で検出した箇所を本文に波線で表示。校正タブでルールセットを管理し、原稿ごとに選択。執筆ルールは確認用（Shift＋Enterで改行）、表記ルールは自動検出用。ルールの順序は編集欄の上へ・下へで変更"],["書き出し","原稿メニューからGoogleドキュメント用・note用にコピー、テキスト・PDFで書き出し"],["保存・同期","端末に自動保存。ログイン中は原稿・タグ・ルールセット・画像の参照情報を同期。画像ファイル・履歴・ゴミ箱は端末のみ"],["以前の版","原稿メニューから自動保存された版を確認・復元。重要な版は固定保存できる"],["ゴミ箱","設定から削除した原稿を確認。原則30日間保管し、復元・完全削除が可能"],["バックアップ","設定からJSON形式で保存・読み込み"],["緊急退避","端末保存に失敗したときは設定から編集中の原稿をJSON形式で退避"]];
   const dl=dialog({title:'ヘルプ',cancel:false,cls:'help',body:'<table class="common-help-table">'+rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('')+'</table>'});
   dl.el.querySelector('.x').onclick=()=>{dl.close();settingsMenu.back('help')};
 }
