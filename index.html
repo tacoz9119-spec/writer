@@ -811,7 +811,7 @@ function createWritingSettingsMenu(o){
 :root #cards .card:is(:last-child,.cur,.list-dragging),:root #cards .card:has(+.card.cur){border-bottom-color:transparent}
 </style>
 <style id="editor-ui-typography">
-/* Approved series UI: A palette, Hiragino Sans W3/W4, 14/16/18px.
+/* Approved series UI: A palette, Hiragino Sans W3/W4, 14/16/18px; side panels 14/15px.
    Manuscript font, heading formatting, spacing, print and export remain independent. */
 @font-face{font-family:"Writing Hiragino Sans";src:local("HiraginoSans-W3");font-style:normal;font-weight:300}
 @font-face{font-family:"Writing Hiragino Sans";src:local("HiraginoSans-W4");font-style:normal;font-weight:400}
@@ -838,20 +838,20 @@ function createWritingSettingsMenu(o){
 }
 :root[lang] :is(.bar .tab,.bar .tb,.bar .stats,.bar .stats b,#side .ptabs .tab){font-family:var(--wu-ui-font);font-size:14px!important;font-weight:var(--editor-ui-regular)}
 :root[lang] :is(.bar .tab.on,.bar .tab[aria-pressed="true"],#side .ptabs .tab.on,#side .ptabs .tab[aria-selected="true"]){font-weight:var(--editor-ui-emphasis)}
-:root[lang] #side{font-size:16px}
+:root[lang] #side{font-size:15px}
 :root[lang] #side .ptabs .tab{padding-inline:6px!important}
-:root[lang] #side :is(.catbtn,.panel-entry-head b,.bsec .hrow b){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-emphasis)}
+:root[lang] #side :is(.catbtn,.panel-entry-head b,.bsec .hrow b){font-family:var(--wu-ui-font);font-size:15px;font-weight:var(--editor-ui-emphasis)}
 :root[lang] #side :is(#catBtn,#ruleSetBtn){font-size:14px;font-weight:var(--editor-ui-emphasis)}
 :root[lang] #side #sortBtn{font-size:14px;font-weight:var(--editor-ui-regular)}
-:root[lang] #side :is(.card .t b,.ol .t,.bit .c,.search input,.bform.panel-entry input,.bform.panel-entry textarea){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] #side :is(.card .t b,.ol .t,.bit .c,.search input,.bform.panel-entry input,.bform.panel-entry textarea){font-family:var(--wu-ui-font);font-size:15px;font-weight:var(--editor-ui-regular)}
 :root[lang] #side :is(.card .t b,.ol.l0 .t){font-weight:var(--editor-ui-emphasis)}
 :root[lang] #side :is(.meta,.card .t span,.card .s,.card .tagline,.card .tag-add,.ol .n,.empty,.sub,.small,.bit .h,.panel-entry-head small,.bsec .hrow small,.bform .hint,.proof-summary){font-family:var(--wu-ui-font);font-size:14px;font-weight:var(--editor-ui-regular)}
 :root[lang] #side :is(.add,.lnk,.bops button,.cops button){font-family:var(--wu-ui-font);font-size:14px!important;font-weight:var(--editor-ui-regular)}
 :root[lang] #side .bform.panel-entry{background:var(--desk)}
-:root[lang] #side :is(.proof-item .k,.lint .k,.proof-item .s,.lint .s){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-regular)}
-:root[lang] #cmts .head b{font-size:16px;font-weight:var(--editor-ui-emphasis)}
+:root[lang] #side :is(.proof-item .k,.lint .k,.proof-item .s,.lint .s){font-family:var(--wu-ui-font);font-size:15px;font-weight:var(--editor-ui-regular)}
+:root[lang] #cmts .head b{font-size:15px;font-weight:var(--editor-ui-emphasis)}
 :root[lang] #cmts :is(.head span,.cmc .h){font-size:14px;font-weight:var(--editor-ui-regular)}
-:root[lang] #cmts :is(.cmc,.cmc textarea){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] #cmts :is(.cmc,.cmc textarea){font-family:var(--wu-ui-font);font-size:15px;font-weight:var(--editor-ui-regular)}
 :root[lang] :is(#menus .menu,.writing-settings-menu) :is(.mi,.mlb,.mck,.mhint,.cap,.wsm-item,.wsm-label,.wsm-check,.wsm-version,button){font-family:var(--wu-ui-font);font-size:14px;font-weight:var(--editor-ui-regular)}
 :root[lang] :is(.dlg,.panel,.history-v2-dialog,.writing-history-panel,.wu-owner-gate){font-size:16px;font-weight:var(--editor-ui-regular)}
 :root[lang] :is(.dlg,.panel,.common-settings,.history-v2-dialog,.writing-history-panel,.wu-delete-confirm) h2,:root[lang] .common-settings #m-title{font-family:var(--wu-ui-font);font-size:18px;font-weight:var(--editor-ui-emphasis)}
@@ -1539,7 +1539,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.42.12';
+const VERSION='1.42.13';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
