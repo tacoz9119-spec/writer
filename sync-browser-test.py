@@ -318,6 +318,53 @@ with sync_playwright() as p:
       return {after,before};
     }""")
     assert same['after']==same['before'],same
+    # Exercise the actual manuscript CSS without editing or syncing fixture data.
+    fonts_page=c.new_page()
+    style_text=ev("()=>[...document.querySelectorAll('style')].map(s=>s.outerHTML).join('')")
+    fonts_page.set_content('<html lang="ja"><head>'+style_text+'</head><body><article id="page"><div id="titleEd">原稿タイトル</div><div id="ed" contenteditable="true"><p>通常の本文 <b>太字</b></p><h1>見出し1</h1><h2>見出し2</h2><h3>見出し3</h3><h4>見出し4</h4><table><tr><th>項目</th><td>値</td></tr></table></div></article></body></html>')
+    selectors=['#page','#titleEd','#ed p','#ed b','#ed h1','#ed h2','#ed h3','#ed h4','#ed th','#ed td']
+    def manuscript_styles():
+        return fonts_page.evaluate("""sels=>sels.map(s=>{const c=getComputedStyle(document.querySelector(s));return [c.fontFamily,c.fontWeight,c.fontSize,c.lineHeight,c.letterSpacing,c.padding,c.margin]})""",selectors)
+    faces=fonts_page.evaluate("""()=>[...document.getElementById('writer-manuscript-font').sheet.cssRules].filter(r=>r.type===CSSRule.FONT_FACE_RULE).map(r=>[r.style.getPropertyValue('font-family').replaceAll('"',''),r.style.getPropertyValue('font-weight'),r.style.getPropertyValue('src')])""")
+    assert faces==[['Writer Manuscript Sans','400','local("HiraginoSans-W3")'],['Writer Manuscript Sans','700','local("HiraginoSans-W5")'],['Writer Manuscript Heading Sans','400','local("HiraginoSans-W3")'],['Writer Manuscript Heading Sans','700','local("HiraginoSans-W4")']],faces
+    for sz in ['fs-s','','fs-l']:
+        fonts_page.evaluate("v=>document.documentElement.className=v",sz)
+        current=manuscript_styles()
+        fonts_page.evaluate("()=>document.getElementById('writer-manuscript-font').sheet.disabled=true")
+        former=manuscript_styles()
+        fonts_page.evaluate("()=>document.getElementById('writer-manuscript-font').sheet.disabled=false")
+        assert [r[1:] for r in current]==[r[1:] for r in former],(sz,current,former)
+        assert all('Writer Manuscript Heading Sans' in current[i][0] for i in [1,4,5,6,7,8]),current
+        assert all('Writer Manuscript Sans' in current[i][0] for i in [0,2,3,9]),current
+    fonts_page.evaluate("()=>document.documentElement.className='serif'")
+    serif=manuscript_styles()
+    fonts_page.evaluate("()=>document.getElementById('writer-manuscript-font').sheet.disabled=true")
+    assert serif==manuscript_styles() and 'Hiragino Mincho ProN' in serif[0][0],serif
+    fonts_page.evaluate("()=>{document.documentElement.className='';document.getElementById('writer-manuscript-font').sheet.disabled=false;document.documentElement.style.setProperty('--pff','serif');document.documentElement.style.setProperty('--pfs','11pt')}")
+    fonts_page.emulate_media(media='print')
+    printed=manuscript_styles()
+    fonts_page.evaluate("()=>document.getElementById('writer-manuscript-font').sheet.disabled=true")
+    assert printed==manuscript_styles(),printed
+    fonts_page.emulate_media(media='screen')
+    fonts_page.evaluate("()=>document.getElementById('writer-manuscript-font').sheet.disabled=false")
+    # Native bold command must still add and remove semantic bold, not rewrite
+    # the document to a font-weight:500 span which exporters do not recognize.
+    bold_result=fonts_page.evaluate("""()=>{const ed=document.getElementById('ed');ed.innerHTML='<p>太字テスト</p>';ed.focus();
+      const select=()=>{const r=document.createRange();r.selectNodeContents(ed.querySelector('p'));getSelection().removeAllRanges();getSelection().addRange(r)};
+      select();const before=document.queryCommandState('bold');document.execCommand('bold',false,null);
+      const on=document.queryCommandState('bold'),html=ed.innerHTML,has=!!ed.querySelector('b,strong,[style*="font-weight: bold"],[style*="font-weight: 700"]');
+      select();document.execCommand('bold',false,null);const off=document.queryCommandState('bold');
+      return {before,on,has,off,html,final:ed.innerHTML,text:ed.textContent};
+    }""")
+    assert not bold_result['before'] and bold_result['on'] and bold_result['has'] and not bold_result['off'] and bold_result['text']=='太字テスト',bold_result
+    heading_result=fonts_page.evaluate("""()=>{const ed=document.getElementById('ed');ed.innerHTML='<p>見出し変換</p>';ed.focus();
+      const select=()=>{const r=document.createRange();r.selectNodeContents(ed.firstElementChild);getSelection().removeAllRanges();getSelection().addRange(r)};
+      select();document.execCommand('formatBlock',false,'<h2>');const heading=ed.firstElementChild.tagName;
+      select();document.execCommand('formatBlock',false,'<p>');return {heading,paragraph:ed.firstElementChild.tagName,html:ed.innerHTML,text:ed.textContent};
+    }""")
+    assert heading_result['heading']=='H2' and heading_result['paragraph']=='P' and heading_result['text']=='見出し変換' and 'Writer Manuscript' not in heading_result['html'],heading_result
+    fonts_page.close()
+    print('PASS: screen W3/W4/W5 face mapping, untouched serif/print/sizes and semantic bold toggling',flush=True)
     assert ev("()=>{const r=document.documentElement,old=r.getAttribute('data-theme');r.setAttribute('data-theme','light');const a=getComputedStyle(document.querySelector('.bar')).backgroundColor;if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old);return a}")=='rgb(248, 248, 248)'
     gear=page.get_by_role('button',name='設定',exact=True)
     assert gear.locator('svg').evaluate("e=>getComputedStyle(e).width")=='16px'
