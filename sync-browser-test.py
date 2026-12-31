@@ -305,7 +305,20 @@ with sync_playwright() as p:
     for label in ['原稿','書式','設定']: assert page.get_by_role('button',name=label,exact=True).locator('svg').evaluate("e=>getComputedStyle(e).width")=='16px'
     # Pane boundaries match Tebikae; the toolbar keeps its original color.
     colors=ev("()=>{const r=document.documentElement,old=r.getAttribute('data-theme');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const hair=getComputedStyle(r).getPropertyValue('--hair').trim();const pane=['#side','#cmts'].map((sel)=>{const e=document.querySelector(sel);const p=sel==='#cmts'?'::before':'::after';const c=getComputedStyle(e,p);return p?c.backgroundColor:c.borderRightColor});const toolbar='.bar .sp';return {hair,pane,toolbar:toolbar?getComputedStyle(document.querySelector(toolbar)).backgroundColor:null}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}")
-    assert colors==[{'hair': '#E6E9E9', 'pane': ['rgb(230, 233, 233)', 'rgb(230, 233, 233)'], 'toolbar': 'rgb(205, 210, 211)'}, {'hair': '#2C3335', 'pane': ['rgb(44, 51, 53)', 'rgb(44, 51, 53)'], 'toolbar': 'rgb(52, 60, 62)'}],colors
+    assert colors==[{'hair': '#E1E1E1', 'pane': ['rgb(225, 225, 225)', 'rgb(225, 225, 225)'], 'toolbar': 'rgb(213, 213, 213)'}, {'hair': '#2C3335', 'pane': ['rgb(44, 51, 53)', 'rgb(44, 51, 53)'], 'toolbar': 'rgb(52, 60, 62)'}],colors
+    # UI typography changes must not affect manuscript font, text formatting or editor width.
+    def typography(sel):
+        return page.locator(sel).first.evaluate("e=>{const c=getComputedStyle(e);return [c.fontSize,c.fontWeight,c.fontFamily]}")
+    for sel,expected in [('.bar .tab.on',['14px','400']),('.bar .stats',['14px','300']),('#side .ptabs .tab.on',['14px','400']),('#side .ptabs .tab:not(.on)',['14px','300']),('#side #q',['16px','300']),('#cards .card .t b',['16px','400']),('#ruleSetBtn',['14px','400']),('#cmts .head b',['16px','400'])]:
+        actual=typography(sel)
+        assert actual[:2]==expected and 'Writing Hiragino Sans' in actual[2],(sel,actual)
+    same=ev("""()=>{const sheet=document.getElementById('editor-ui-typography').sheet;
+      const snapshot=()=>['#page','#titleEd','#ed','#ed p','#ed h2','#ed b'].map(s=>{const e=document.querySelector(s);if(!e)return null;const c=getComputedStyle(e);return [c.fontFamily,c.fontSize,c.fontWeight,c.lineHeight,c.letterSpacing,c.width,c.padding,c.margin]});
+      const after=snapshot();sheet.disabled=true;const before=snapshot();sheet.disabled=false;
+      return {after,before};
+    }""")
+    assert same['after']==same['before'],same
+    assert ev("()=>{const r=document.documentElement,old=r.getAttribute('data-theme');r.setAttribute('data-theme','light');const a=getComputedStyle(document.querySelector('.bar')).backgroundColor;if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old);return a}")=='rgb(248, 248, 248)'
     gear=page.get_by_role('button',name='設定',exact=True)
     assert gear.locator('svg').evaluate("e=>getComputedStyle(e).width")=='16px'
     gear.click()
@@ -317,6 +330,8 @@ with sync_playwright() as p:
     assert menu.locator('.wsm-label').all_text_contents()==['配色', 'バックアップ', 'データ管理', '同期', 'ヘルプ']
     assert menu.locator('.wsm-separator:visible').count()>0
     assert menu.locator('.wsm-separator:visible').evaluate_all("""es=>{const p=document.createElement('span');p.style.color='var(--wu-hair)';document.body.append(p);const color=getComputedStyle(p).color;p.remove();return es.every(e=>{const c=getComputedStyle(e);return c.height==='1px'&&c.backgroundColor===color})}""")
+    assert typography('.wsm-label')[:2]==['14px','300']
+    assert typography('.wsm-version')[:2]==['14px','300']
     assert menu.locator('.wsm-version').inner_text()==version_label
     assert menu.locator('.wsm-version').evaluate("e=>e===e.parentElement.lastElementChild&&!e.matches('button,[tabindex]')")
     # Pointer-opened settings never draws a focus rectangle; keyboard navigation still does.
@@ -359,7 +374,8 @@ with sync_playwright() as p:
     assert '設定の「バックアップ」からJSON形式' in help_table.inner_text()
     assert re.search(r'Version \d+\.\d+\.\d+',help_table.locator('..').inner_text()) is None
     help_style=help_table.evaluate("t=>{const p=t.parentElement,a=getComputedStyle(p),h=getComputedStyle(p.querySelector('h2')),first=getComputedStyle(t.querySelector('th')),last=getComputedStyle(t.querySelector('tr:last-child td'));return {width:Math.round(p.getBoundingClientRect().width),padding:a.padding,gap:a.gap,title:h.fontSize,weight:h.fontWeight,line:first.borderBottomWidth,color:first.borderBottomColor,last:last.borderBottomWidth,cellPadding:first.paddingTop}}")
-    assert help_style=={'width':960,'padding':'20px','gap':'12px','title':'18px','weight':'400','line':'1px','color':help_style['color'],'last':'0px','cellPadding':'9px'} and help_style['color'] in ('rgb(230, 233, 233)','rgb(44, 51, 53)'),help_style
+    assert help_style=={'width':960,'padding':'20px','gap':'12px','title':'18px','weight':'400','line':'1px','color':help_style['color'],'last':'0px','cellPadding':'9px'} and help_style['color'] in ('rgb(225, 225, 225)','rgb(44, 51, 53)'),help_style
+    assert typography('.common-help-table td')[:2]==['16px','300'] and 'Writing Hiragino Sans' in typography('.common-help-table td')[2],typography('.common-help-table td')
     assert not menu.is_visible()
     size=page.viewport_size
     # Tablet landscape, tablet portrait, and phone: adapt to available width,

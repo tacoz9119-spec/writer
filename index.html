@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#F5F6F6">
+<meta name="theme-color" content="#F8F8F8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Writer">
@@ -810,6 +810,72 @@ function createWritingSettingsMenu(o){
 :root #cards .card{border-bottom-color:var(--wu-hair)}
 :root #cards .card:is(:last-child,.cur,.list-dragging),:root #cards .card:has(+.card.cur){border-bottom-color:transparent}
 </style>
+<style id="editor-ui-typography">
+/* Approved series UI: A palette, Hiragino Sans W3/W4, 14/16/18px.
+   Manuscript font, heading formatting, spacing, print and export remain independent. */
+@font-face{font-family:"Writing Hiragino Sans";src:local("HiraginoSans-W3");font-style:normal;font-weight:300}
+@font-face{font-family:"Writing Hiragino Sans";src:local("HiraginoSans-W4");font-style:normal;font-weight:400}
+:root[lang]{
+ --editor-ui-regular:300;--editor-ui-emphasis:400;
+ --wu-ui-font:"Writing Hiragino Sans","Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif;
+ --wu-font:var(--wu-ui-font);
+}
+:root[lang][data-theme="light"],:root[lang].ap-light{
+ --bar:#F8F8F8;--desk:#F0F0F0;--edge:#D5D5D5;--hair:#E1E1E1;
+ --muted:#4C5557;--editor-ui-surface:#FCFCFC;
+ --wu-toolbar:#F8F8F8;--wu-hover:#F0F0F0;--wu-selected:#EAEAEA;--pillh:#E1E1E1;
+}
+@media(prefers-color-scheme:light){:root[lang]:not([data-theme]):not(.ap-dark){
+ --bar:#F8F8F8;--desk:#F0F0F0;--edge:#D5D5D5;--hair:#E1E1E1;
+ --muted:#4C5557;--editor-ui-surface:#FCFCFC;
+ --wu-toolbar:#F8F8F8;--wu-hover:#F0F0F0;--wu-selected:#EAEAEA;--pillh:#E1E1E1;
+}}
+:root[lang][data-theme="dark"]:not(.ap-light),:root[lang].ap-dark{--muted:#A6AFB0;--editor-ui-surface:#1E2325}
+@media(prefers-color-scheme:dark){:root[lang]:not([data-theme="light"]):not(.ap-light){--muted:#A6AFB0;--editor-ui-surface:#1E2325}}
+:root[lang] :is(.bar,#side,#cmts,.dlg,.panel,.menu,.pop,.writing-settings-menu,.history-v2-dialog,.writing-history-panel,.wu-owner-gate,#rescueNotice,#toast,.history-v2-toast,.toc-drag-label){
+ --f-ui:var(--wu-ui-font);--paper:var(--editor-ui-surface,#FCFCFB);--wu-surface:var(--paper);
+ font-family:var(--wu-ui-font);font-weight:var(--editor-ui-regular);font-synthesis:none;
+}
+:root[lang] :is(.bar .tab,.bar .tb,.bar .stats,.bar .stats b,#side .ptabs .tab){font-family:var(--wu-ui-font);font-size:14px!important;font-weight:var(--editor-ui-regular)}
+:root[lang] :is(.bar .tab.on,.bar .tab[aria-pressed="true"],#side .ptabs .tab.on,#side .ptabs .tab[aria-selected="true"]){font-weight:var(--editor-ui-emphasis)}
+:root[lang] #side{font-size:16px}
+:root[lang] #side .ptabs .tab{padding-inline:6px!important}
+:root[lang] #side :is(.catbtn,.panel-entry-head b,.bsec .hrow b){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-emphasis)}
+:root[lang] #side :is(#catBtn,#ruleSetBtn){font-size:14px;font-weight:var(--editor-ui-emphasis)}
+:root[lang] #side #sortBtn{font-size:14px;font-weight:var(--editor-ui-regular)}
+:root[lang] #side :is(.card .t b,.ol .t,.bit .c,.search input,.bform.panel-entry input,.bform.panel-entry textarea){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] #side :is(.card .t b,.ol.l0 .t){font-weight:var(--editor-ui-emphasis)}
+:root[lang] #side :is(.meta,.card .t span,.card .s,.card .tagline,.card .tag-add,.ol .n,.empty,.sub,.small,.bit .h,.panel-entry-head small,.bsec .hrow small,.bform .hint,.proof-summary){font-family:var(--wu-ui-font);font-size:14px;font-weight:var(--editor-ui-regular)}
+:root[lang] #side :is(.add,.lnk,.bops button,.cops button){font-family:var(--wu-ui-font);font-size:14px!important;font-weight:var(--editor-ui-regular)}
+:root[lang] #side .bform.panel-entry{background:var(--desk)}
+:root[lang] #side :is(.proof-item .k,.lint .k,.proof-item .s,.lint .s){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] #cmts .head b{font-size:16px;font-weight:var(--editor-ui-emphasis)}
+:root[lang] #cmts :is(.head span,.cmc .h){font-size:14px;font-weight:var(--editor-ui-regular)}
+:root[lang] #cmts :is(.cmc,.cmc textarea){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] :is(#menus .menu,.writing-settings-menu) :is(.mi,.mlb,.mck,.mhint,.cap,.wsm-item,.wsm-label,.wsm-check,.wsm-version,button){font-family:var(--wu-ui-font);font-size:14px;font-weight:var(--editor-ui-regular)}
+:root[lang] :is(.dlg,.panel,.history-v2-dialog,.writing-history-panel,.wu-owner-gate){font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] :is(.dlg,.panel,.common-settings,.history-v2-dialog,.writing-history-panel,.wu-delete-confirm) h2,:root[lang] .common-settings #m-title{font-family:var(--wu-ui-font);font-size:18px;font-weight:var(--editor-ui-emphasis)}
+:root[lang] :is(.dlg,.panel,.common-settings,.history-v2-dialog,.writing-history-panel) h3{font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-emphasis)}
+:root[lang] :is(.dlg,.panel,.history-v2-dialog,.writing-history-panel) :is(p,button,.frm,.hrow2,.cm-row,.cm-theme button,.cm-box>.cm-row){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] :is(.dlg,.panel) :is(.small,.note,.manage-row .tag-count,.common-help-license,.lglinks button,.lnk,#syMsg){font-size:14px!important;font-weight:var(--editor-ui-regular)}
+:root[lang] .common-settings :is(.cm-value,.cm-row .aux,.cm-row .r,.cm-label,.cm-note,.lt){font-family:var(--wu-ui-font);font-size:14px;font-weight:var(--editor-ui-regular)}
+:root[lang] .common-settings .cm-row:has(:is(#settings-last,#sync-last)),:root[lang] .common-settings .cm-row:has(:is(#settings-last,#sync-last)) :is(.cm-label,.lt){font-size:14px}
+:root[lang] :is(.dlg,.panel,.common-settings,.pop) :is(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=button]),textarea,select){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] .pop span{font-size:14px}
+:root[lang] :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table,:root[lang] :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel) > .common-help-table :is(th,td){font-family:var(--wu-ui-font);font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] :is(.sheet.panel,.modal,.dlg.help,#helpPanel .panel):has(>.common-help-table) h2{font-family:var(--wu-ui-font);font-size:18px;font-weight:var(--editor-ui-emphasis)}
+:root[lang] :is(.history-v2-dialog,.writing-history-panel) .history-v2-preview{font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] :is(.history-v2-dialog,.writing-history-panel) section p{font-size:14px}
+:root[lang] .wu-delete-confirm .delq{font-size:16px;font-weight:var(--editor-ui-regular)}
+:root[lang] .wu-delete-confirm :is(.cbtns,.dact,.modal-actions) button{font-weight:var(--editor-ui-regular)!important}
+:root[lang] :is(#toast,.history-v2-toast,#rescueNotice) button{font-family:var(--wu-ui-font);font-size:14px;font-weight:var(--editor-ui-emphasis)}
+/* Keep manuscript-specific font and border/quote colors exactly as before. The
+   shared editor background remains the same surface as the toolbar and panes. */
+:root[lang][data-theme="light"] #page,:root[lang].ap-light #page{--edge:#CDD2D3;--muted:#5C6668}
+@media(prefers-color-scheme:light){:root[lang]:not([data-theme]):not(.ap-dark) #page{--edge:#CDD2D3;--muted:#5C6668}}
+:root[lang][data-theme="dark"]:not(.ap-light) #page,:root[lang].ap-dark #page{--muted:#98A2A4}
+@media(prefers-color-scheme:dark){:root[lang]:not([data-theme="light"]):not(.ap-light) #page{--muted:#98A2A4}}
+</style>
 </head>
 <body>
 <header class="bar" id="bar">
@@ -1459,7 +1525,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.42.10';
+const VERSION='1.42.11';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
