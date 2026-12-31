@@ -310,6 +310,9 @@ with sync_playwright() as p:
     # Pane boundaries match Tebikae; the toolbar keeps its original color.
     colors=ev("()=>{const r=document.documentElement,old=r.getAttribute('data-theme');try{return ['light','dark'].map(theme=>{r.setAttribute('data-theme',theme);const hair=getComputedStyle(r).getPropertyValue('--hair').trim();const pane=['#side','#cmts'].map((sel)=>{const e=document.querySelector(sel);const p=sel==='#cmts'?'::before':'::after';const c=getComputedStyle(e,p);return p?c.backgroundColor:c.borderRightColor});const toolbar='.bar .sp';return {hair,pane,toolbar:toolbar?getComputedStyle(document.querySelector(toolbar)).backgroundColor:null}})}finally{if(old===null)r.removeAttribute('data-theme');else r.setAttribute('data-theme',old)}}")
     assert colors==[{'hair': '#E1E1E1', 'pane': ['rgb(225, 225, 225)', 'rgb(225, 225, 225)'], 'toolbar': 'rgb(213, 213, 213)'}, {'hair': '#2C3335', 'pane': ['rgb(44, 51, 53)', 'rgb(44, 51, 53)'], 'toolbar': 'rgb(52, 60, 62)'}],colors
+    # Actual rule entry and section spacing: no duplicate margins.
+    spacing=ev("""()=>{const p=document.querySelector('#pLint').cloneNode(true);p.hidden=false;p.style.cssText='position:absolute;left:-1000px;top:0;width:240px;height:600px;visibility:hidden';document.querySelector('#side').append(p);p.querySelector('#lints').replaceChildren();const b=p.querySelector('.bsec');b.innerHTML='<div class="bform panel-entry panel-entry-notation"><input><input></div>';try{const r=e=>e.getBoundingClientRect(),a=b.querySelectorAll('input'),prev=p.querySelector('.proof-summary');return [r(a[1]).top-r(a[0]).bottom,r(b).top-r(prev).bottom]}finally{p.remove()}}""")
+    assert abs(spacing[0]-4)<1 and abs(spacing[1]-8)<1,spacing
     # UI typography changes must not affect manuscript font, text formatting or editor width.
     def typography(sel):
         return page.locator(sel).first.evaluate("e=>{const c=getComputedStyle(e);return [c.fontSize,c.fontWeight,c.fontFamily]}")
