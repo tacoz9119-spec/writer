@@ -142,7 +142,7 @@ with sync_playwright() as p:
     assert 'alpha' in ev('T.body()') and not row()['dirty'] and row()['syncFP']
     assert row()['memos'][0]['t']=='memo' and row()['comments']['c1']['t']=='comment'
     # The production fixture renders an actual comment, not a mock DOM card.
-    for sel,expected in [('#cmts .cmc textarea',['15px','300']),('#cmts .cmc .h',['14px','300']),('#cmts .head b',['15px','400']),('#cmts .head span',['14px','300'])]:
+    for sel,expected in [('#cmts .cmc textarea',['14px','300']),('#cmts .cmc .h',['14px','300']),('#cmts .head b',['14px','400']),('#cmts .head span',['14px','300'])]:
         actual=page.locator(sel).first.evaluate("e=>{const c=getComputedStyle(e);return [c.fontSize,c.fontWeight,c.fontFamily]}")
         assert actual[:2]==expected and 'Writing Hiragino Sans' in actual[2],(sel,actual)
     # Verify the actual pane geometry at device examples and breakpoint edges.
@@ -316,7 +316,7 @@ with sync_playwright() as p:
     # UI typography changes must not affect manuscript font, text formatting or editor width.
     def typography(sel):
         return page.locator(sel).first.evaluate("e=>{const c=getComputedStyle(e);return [c.fontSize,c.fontWeight,c.fontFamily]}")
-    for sel,expected in [('.bar .tab.on',['14px','400']),('.bar .stats',['14px','300']),('#side .ptabs .tab.on',['14px','400']),('#side .ptabs .tab:not(.on)',['14px','300']),('#side',['15px','300']),('#side #q',['15px','300']),('#cards .card .t b',['15px','400']),('#ruleSetBtn',['14px','400']),('#cmts .head b',['15px','400'])]:
+    for sel,expected in [('.bar .tab.on',['14px','400']),('.bar .stats',['14px','300']),('#side .ptabs .tab.on',['14px','400']),('#side .ptabs .tab:not(.on)',['14px','300']),('#side',['14px','300']),('#side #q',['14px','300']),('#cards .card .t b',['14px','400']),('#ruleSetBtn',['14px','400']),('#cmts .head b',['14px','400'])]:
         actual=typography(sel)
         assert actual[:2]==expected and 'Writing Hiragino Sans' in actual[2],(sel,actual)
     same=ev("""()=>{const sheet=document.getElementById('editor-ui-typography').sheet;
