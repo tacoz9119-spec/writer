@@ -822,7 +822,7 @@ function createWritingSettingsMenu(o){
 :root #side #lints .proof-item .s{margin-top:var(--wu-entry-gap)}
 :root #side #bsMemos .bit{position:relative;border-left-color:transparent}
 :root #cmts .cmc{padding-block:var(--wu-list-row-pad-block);border-left-color:transparent}
-:root :is(#side #bsMemos .bit,#cmts .cmc)::before{content:"";position:absolute;inset-block:var(--wu-list-row-pad-block);left:-2px;width:2px;background:var(--edge);pointer-events:none}
+:root #side #bsMemos .bit::before,:root #cmts .cmc::before{content:"";position:absolute;inset-block:var(--wu-list-row-pad-block);left:-2px;width:2px;background:var(--edge);pointer-events:none}
 :root #cmts .cmc.on::before{background:var(--hitline)}
 :root #cmts .cmc textarea{margin-top:var(--wu-entry-gap)}
 :root #cards .card{border-bottom-color:var(--wu-hair)}
