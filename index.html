@@ -820,7 +820,10 @@ function createWritingSettingsMenu(o){
 :root #side .card :is(.s,.tagline){margin-top:var(--wu-entry-gap)}
 :root #side .bit .h{margin-top:var(--wu-entry-gap)}
 :root #side #lints .proof-item .s{margin-top:var(--wu-entry-gap)}
-:root #cmts .cmc{padding-block:var(--wu-list-row-pad-block)}
+:root #side #bsMemos .bit{position:relative;border-left-color:transparent}
+:root #cmts .cmc{padding-block:var(--wu-list-row-pad-block);border-left-color:transparent}
+:root :is(#side #bsMemos .bit,#cmts .cmc)::before{content:"";position:absolute;inset-block:var(--wu-list-row-pad-block);left:-2px;width:2px;background:var(--edge);pointer-events:none}
+:root #cmts .cmc.on::before{background:var(--hitline)}
 :root #cmts .cmc textarea{margin-top:var(--wu-entry-gap)}
 :root #cards .card{border-bottom-color:var(--wu-hair)}
 :root #cards .card:is(:last-child,.cur,.list-dragging),:root #cards .card:has(+.card.cur){border-bottom-color:transparent}
@@ -1554,7 +1557,7 @@ g.AtomicSyncV1={hash,equal,valid,read,target,commit,parts,readParts,confirmed,ba
 </style>
 <script>
 {
-const VERSION='1.42.16';
+const VERSION='1.42.17';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
