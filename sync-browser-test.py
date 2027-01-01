@@ -317,22 +317,28 @@ with sync_playwright() as p:
     panel_spacing=ev("""()=>{const p=document.querySelector('#side').cloneNode(true);p.style.cssText='position:fixed;left:-2000px;top:0;height:800px;visibility:hidden';document.body.append(p);
         const q=s=>p.querySelector(s),r=e=>e.getBoundingClientRect(),gap=(a,b)=>r(b).top-r(a).bottom,style=e=>getComputedStyle(e),show=s=>p.querySelectorAll('.pane').forEach(e=>e.hidden=e.id!==s);
         const row=(sel,html)=>{const e=q(sel);e.innerHTML=html+html;const a=e.firstElementChild;return [style(a).paddingTop,style(a).paddingBottom,gap(a,e.lastElementChild),r(a).height]};
+        const marker=e=>{const c=style(e),b=getComputedStyle(e,"::before");return [b.top,b.bottom,b.left,b.width,b.position,b.pointerEvents,c.borderLeftWidth,c.borderLeftColor,b.backgroundColor,b.content,parseFloat(b.height),r(e).height]};
         try{
           show('pDocs');const result={docs:row('#cards','<div class="card"><span class="t">a</span></div>')};
           show('pToc');result.toc=row('#toc','<button class="ol">a</button>');q('#toc').innerHTML='<div class="empty">a</div>';result.empty=[style(q('#toc .empty')).paddingTop,style(q('#toc .empty')).paddingBottom];
           show('pBoard');q('#bsMemos').innerHTML='<div class="hrow panel-entry-head">a</div><div class="mscroll"></div>';
-          result.memo=row('#bsMemos .mscroll','<div class="bit"><span class="c">a</span></div>');
+          result.memo=row('#bsMemos .mscroll','<div class="bit"><span class="c">a</span></div>');result.memoMarker=marker(q('#bsMemos .bit'));
           const m=q('#bsMemos .mscroll');m.insertAdjacentHTML('afterbegin','<div class="bform panel-entry"><textarea></textarea></div>');result.form=gap(m.children[0],m.children[1]);
           show('pLint');result.lint=row('#lints','<button class="lint proof-item"><span class="k">a</span><span class="s">b</span></button>');
-          q('#bsRules').innerHTML='<div class="hrow panel-entry-head">a</div><div class="blist"></div>';result.rules=row('#bsRules .blist','<div class="bit fl"><span class="c">a</span></div>');
+          q('#bsRules').innerHTML='<div class="hrow panel-entry-head">a</div><div class="blist"></div>';result.rules=row('#bsRules .blist','<div class="bit fl"><span class="c">a</span></div>');result.rulesMarker=getComputedStyle(q('#bsRules .bit'),'::before').content;
           result.lintBoundary=gap(q('#lints'),q('#bsRules'));
           show('pFind');result.find=row('#finds','<button class="lint"><span class="s">a</span></button>');result.search=[r(q('#fq').parentElement).height,gap(q('#fq').parentElement,q('#fr').parentElement)];
-          const cm=document.querySelector('#cmts').cloneNode(false);cm.style.cssText='position:fixed;left:-2000px;visibility:hidden';cm.innerHTML='<div class="cmc"><div class="h">a</div><textarea></textarea></div>';document.body.append(cm);try{const c=cm.firstElementChild;result.comment=[style(c).paddingTop,style(c).paddingBottom,style(c.querySelector('textarea')).marginTop]}finally{cm.remove()}
+          const cm=document.querySelector('#cmts').cloneNode(false);cm.style.cssText='position:fixed;left:-2000px;top:0;width:240px;height:800px;display:block;visibility:hidden';cm.innerHTML='<div class="cmc"><div class="h">a</div><textarea></textarea></div>';document.body.append(cm);try{const c=cm.firstElementChild;result.comment=[style(c).paddingTop,style(c).paddingBottom,style(c.querySelector('textarea')).marginTop];result.commentMarker=marker(c);c.classList.add('on');result.activeCommentMarker=marker(c)}finally{cm.remove()}
           return result;
         }finally{p.remove()}}""")
     for name in ('docs','toc','memo','lint','rules','find'):
         metrics=panel_spacing[name]
         assert metrics[:2]==['6px','6px'] and abs(metrics[2])<1 and metrics[3]>=31.9,(name,panel_spacing)
+    for name in ('memoMarker', 'commentMarker', 'activeCommentMarker'):
+        m=panel_spacing[name]
+        assert m[:8]==['6px','6px','-2px','2px','absolute','none','2px','rgba(0, 0, 0, 0)'],(name,m)
+        assert m[8]!='rgba(0, 0, 0, 0)' and m[9]!='none' and abs(m[10]-(m[11]-12))<1,(name,m)
+    assert panel_spacing['rulesMarker']=='none' and panel_spacing['commentMarker'][8]!=panel_spacing['activeCommentMarker'][8],panel_spacing
     assert panel_spacing['empty']==['0px','0px'] and abs(panel_spacing['form']-6)<1,panel_spacing
     assert abs(panel_spacing['lintBoundary']-8)<1 and all(abs(a-b)<1 for a,b in zip(panel_spacing['search'],[34,8])),panel_spacing
     assert panel_spacing['comment']==['6px','6px','4px'],panel_spacing
