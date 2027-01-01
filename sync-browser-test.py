@@ -331,8 +331,8 @@ with sync_playwright() as p:
           return result;
         }finally{p.remove()}}""")
     for name in ('docs','toc','memo','lint','rules','find'):
-        row=panel_spacing[name]
-        assert row[:2]==['6px','6px'] and abs(row[2])<1 and row[3]>=31.9,(name,panel_spacing)
+        metrics=panel_spacing[name]
+        assert metrics[:2]==['6px','6px'] and abs(metrics[2])<1 and metrics[3]>=31.9,(name,panel_spacing)
     assert panel_spacing['empty']==['0px','0px'] and abs(panel_spacing['form']-6)<1,panel_spacing
     assert abs(panel_spacing['lintBoundary']-8)<1 and all(abs(a-b)<1 for a,b in zip(panel_spacing['search'],[34,8])),panel_spacing
     assert panel_spacing['comment']==['6px','6px','4px'],panel_spacing
