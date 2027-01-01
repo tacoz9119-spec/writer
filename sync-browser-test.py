@@ -313,6 +313,29 @@ with sync_playwright() as p:
     # Actual rule entry and section spacing: no duplicate margins.
     spacing=ev("""()=>{const p=document.querySelector('#pLint').cloneNode(true);p.hidden=false;p.style.cssText='position:absolute;left:-1000px;top:0;width:240px;height:600px;visibility:hidden';document.querySelector('#side').append(p);p.querySelector('#lints').replaceChildren();const b=p.querySelector('.bsec');b.innerHTML='<div class="bform panel-entry panel-entry-notation"><input><input></div>';try{const r=e=>e.getBoundingClientRect(),a=b.querySelectorAll('input'),prev=p.querySelector('.proof-summary');return [r(a[1]).top-r(a[0]).bottom,r(b).top-r(prev).bottom]}finally{p.remove()}}""")
     assert abs(spacing[0]-4)<1 and abs(spacing[1]-8)<1,spacing
+    # Verify populated panel rows, form gaps, empty states and comment padding.
+    panel_spacing=ev("""()=>{const p=document.querySelector('#side').cloneNode(true);p.style.cssText='position:fixed;left:-2000px;top:0;height:800px;visibility:hidden';document.body.append(p);
+        const q=s=>p.querySelector(s),r=e=>e.getBoundingClientRect(),gap=(a,b)=>r(b).top-r(a).bottom,style=e=>getComputedStyle(e),show=s=>p.querySelectorAll('.pane').forEach(e=>e.hidden=e.id!==s);
+        const row=(sel,html)=>{const e=q(sel);e.innerHTML=html+html;const a=e.firstElementChild;return [style(a).paddingTop,style(a).paddingBottom,gap(a,e.lastElementChild),r(a).height]};
+        try{
+          show('pDocs');const result={docs:row('#cards','<div class="card"><span class="t">a</span></div>')};
+          show('pToc');result.toc=row('#toc','<button class="ol">a</button>');q('#toc').innerHTML='<div class="empty">a</div>';result.empty=[style(q('#toc .empty')).paddingTop,style(q('#toc .empty')).paddingBottom];
+          show('pBoard');q('#bsMemos').innerHTML='<div class="hrow panel-entry-head">a</div><div class="mscroll"></div>';
+          result.memo=row('#bsMemos .mscroll','<div class="bit"><span class="c">a</span></div>');
+          const m=q('#bsMemos .mscroll');m.insertAdjacentHTML('afterbegin','<div class="bform panel-entry"><textarea></textarea></div>');result.form=gap(m.children[0],m.children[1]);
+          show('pLint');result.lint=row('#lints','<button class="lint proof-item"><span class="k">a</span><span class="s">b</span></button>');
+          q('#bsRules').innerHTML='<div class="hrow panel-entry-head">a</div><div class="blist"></div>';result.rules=row('#bsRules .blist','<div class="bit fl"><span class="c">a</span></div>');
+          result.lintBoundary=gap(q('#lints'),q('#bsRules'));
+          show('pFind');result.find=row('#finds','<button class="lint"><span class="s">a</span></button>');result.search=[r(q('#fq').parentElement).height,gap(q('#fq').parentElement,q('#fr').parentElement)];
+          const cm=document.querySelector('#cmts').cloneNode(false);cm.style.cssText='position:fixed;left:-2000px;visibility:hidden';cm.innerHTML='<div class="cmc"><div class="h">a</div><textarea></textarea></div>';document.body.append(cm);try{const c=cm.firstElementChild;result.comment=[style(c).paddingTop,style(c).paddingBottom,style(c.querySelector('textarea')).marginTop]}finally{cm.remove()}
+          return result;
+        }finally{p.remove()}}""")
+    for name in ('docs','toc','memo','lint','rules','find'):
+        row=panel_spacing[name]
+        assert row[:2]==['6px','6px'] and abs(row[2])<1 and row[3]>=31.9,(name,panel_spacing)
+    assert panel_spacing['empty']==['0px','0px'] and abs(panel_spacing['form']-6)<1,panel_spacing
+    assert abs(panel_spacing['lintBoundary']-8)<1 and all(abs(a-b)<1 for a,b in zip(panel_spacing['search'],[34,8])),panel_spacing
+    assert panel_spacing['comment']==['6px','6px','4px'],panel_spacing
     # UI typography changes must not affect manuscript font, text formatting or editor width.
     def typography(sel):
         return page.locator(sel).first.evaluate("e=>{const c=getComputedStyle(e);return [c.fontSize,c.fontWeight,c.fontFamily]}")
